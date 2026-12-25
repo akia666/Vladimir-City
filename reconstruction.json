@@ -1,0 +1,60 @@
+[
+  {
+    "osm": "w157874831",
+    "name": "Континент",
+    "address": "Горького, 50",
+    "references": [
+      "https://vladimir.sk-continent.ru/ofis-prodazh-vladimir/",
+      "https://vladimir.sk-continent.ru/kompaniya/"
+    ],
+    "confidence": {
+      "footprint": "OSM",
+      "entrance": "estimated",
+      "decoration": "approximate",
+      "interior": "illustrative"
+    }
+  },
+  {
+    "osm": "w107694586",
+    "name": "Магнит",
+    "address": "Северная, 12",
+    "references": [
+      "https://ndn33.ru/estate/salecommercial/5360"
+    ],
+    "confidence": {
+      "footprint": "OSM",
+      "entrance": "estimated",
+      "decoration": "approximate",
+      "interior": "illustrative"
+    }
+  },
+  {
+    "osm": "r6545504",
+    "name": "Пятёрочка",
+    "address": "Лакина, 139Д",
+    "references": [
+      "https://ndn33.ru/estate/rentcommercial/91873"
+    ],
+    "confidence": {
+      "footprint": "OSM",
+      "entrance": "estimated",
+      "decoration": "approximate",
+      "interior": "illustrative"
+    }
+  },
+  {
+    "osm": "r9386255",
+    "name": "Пятёрочка",
+    "address": "Нижняя Дуброва, 48",
+    "references": [
+      "https://vgv33.ru/vladimir/streets/nizhnyaya-dubrova/048.htm",
+      "https://stroimgroup.ru/zhk-novo-park/"
+    ],
+    "confidence": {
+      "footprint": "OSM",
+      "entrance": "estimated",
+      "decoration": "approximate",
+      "interior": "illustrative"
+    }
+  }
+]

@@ -77,6 +77,8 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  mode('walk')
  const locationKey=new URLSearchParams(location.search).get('place')
  if(locationKey==='evening')sky.hour=18.15
+ const requestedHour=new URLSearchParams(location.search).get('hour')
+ if(requestedHour&&+requestedHour>=0&&+requestedHour<24)sky.hour=+requestedHour
  const destinations:Record<string,Place>={...addresses,centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
  jump(locationKey&&Object.hasOwn(destinations,locationKey)?destinations[locationKey]:gate)
  el('mini').onclick=el('openMap').onclick=showMap
@@ -104,16 +106,17 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  })
  const quality=el<HTMLSelectElement>('quality')
  quality.selectedIndex=Number(localStorage.getItem('quality')??1)
+ let scale=1,slow=0,fast=0
  function resize(){
   const q=quality.selectedIndex
-  renderer.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.6,2][q]))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.6,2][q])*scale)
   renderer.setSize(innerWidth,innerHeight,false)
   sky.quality(q)
   renderer.shadowMap.enabled=q>0
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   if(atlas.dialog.open)atlas.draw()
  }
- quality.onchange=()=>{localStorage.setItem('quality',String(quality.selectedIndex));resize()}
+ quality.onchange=()=>{scale=1;slow=fast=0;localStorage.setItem('quality',String(quality.selectedIndex));resize()}
  window.onresize=resize;resize()
  const range=el<HTMLInputElement>('range'),speed=el<HTMLInputElement>('speed'),hour=el<HTMLInputElement>('clock')
  range.value=localStorage.getItem('range')??'540';speed.value=localStorage.getItem('speed')??'1'
@@ -125,7 +128,14 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  }
  range.oninput=speed.oninput=hour.oninput=settings;settings()
  el<HTMLInputElement>('cycle').onchange=()=>sky.cycle=el<HTMLInputElement>('cycle').checked
- return {paused,update(){
+ return {paused,adapt(fps:number){
+  if(paused()||document.hidden||!chunks.ready)return
+  const target=quality.selectedIndex===0?30:60
+  slow=fps<target*.8?slow+1:0
+  fast=fps>=target*.96?fast+1:0
+  const next=slow>=3?Math.max(.66,scale-.1):fast>=9?Math.min(1,scale+.05):scale
+  if(next!==scale){scale=next;fast=slow=0;resize()}
+ },update(){
   hour.value=String(sky.hour);el('clockVal').textContent=el('time').textContent=clock(sky.hour)
   if(!inspect)return
   const dir=cam.getWorldDirection(new Vector3())

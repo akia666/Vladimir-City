@@ -48,14 +48,15 @@ export class Sky{
   Object.assign(s.camera,{left:-90,right:90,bottom:-90,top:90,near:.5,far:470})
   s.camera.updateProjectionMatrix();s.normalBias=.09;s.bias=-.0002;s.radius=2
  }
- update(dt:number,p:T.Vector3,r:number,weather:{cloud:number,mist:number}){
+ update(dt:number,p:T.Vector3,r:number,weather:{cloud:number,mist:number,declination:number}){
   if(this.cycle)this.hour=(this.hour+dt/30)%24
   // Equinox at 56.13° N, 40.398° E, UTC+3. Scene Z points south.
   const latitude=56.13*Math.PI/180
   const hourAngle=(this.hour-12-(45-40.398)/15)*Math.PI/12
-  const altitude=Math.cos(latitude)*Math.cos(hourAngle)
+  const delta=weather.declination,meridian=Math.cos(delta)*Math.cos(hourAngle)
+  const altitude=Math.cos(latitude)*meridian+Math.sin(latitude)*Math.sin(delta)
   const solar=this.dome.material.uniforms.solar.value
-  solar.set(-Math.sin(hourAngle),altitude,Math.sin(latitude)*Math.cos(hourAngle))
+  solar.set(-Math.cos(delta)*Math.sin(hourAngle),altitude,Math.sin(latitude)*meridian-Math.cos(latitude)*Math.sin(delta))
   this.dome.material.uniforms.time.value+=dt
   const day=T.MathUtils.smoothstep(altitude,-.115,.135)
   this.exposure=1.08-.27*day

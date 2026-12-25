@@ -18,3 +18,5 @@
 First lighting pass, local production preview using Playwright disk routing, Chrome, 1920x1080 High, Ryzen 5 7500F and RTX 4060. Three 3-second stationary rAF samples at 13.00, 18.35 and 23.00 decimal hours each returned 165 FPS, 6.2 ms p99, 27 textures and 48 geometries. This is a short browser frame cadence sample, not a sustained GPU benchmark.
 
 Weather pass. scripts/weather.mjs at 1920×1080 with Chrome and RTX 4060 returned snapshots of 165 FPS for storm High, snow Ultra, fog Low and clear Medium. 50–51 geometries and 26–28 textures. Low uses 75 percent render scale. The test checks transitions and does not establish a sustained minimum.
+
+Distant foliage comparison on Ryzen 5 7500F and RTX 4060, Chrome 1080p Medium with full render scale. The nine-second streaming flight ended at 1,456,947 triangles, down from 1,689,401. The 900 m view ended at 2,173,880 triangles compared to 3,249,704. The latter sampled 65 cells, 84 geometries, 28 textures, 418 MiB dedicated GPU memory across Chrome processes, 165 rAF FPS. Check scripts/check.mjs for the route. No lower-end hardware was tested.

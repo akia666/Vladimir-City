@@ -71,6 +71,38 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
       function strip(l:number,h:number,y:number,color:number,start=0,end=len){
         drape(batch,[pt(start,l),pt(start,h),pt(end,h),pt(end,l)],y,color)
       }
+      // Only mapped trolley corridors. Pole spacing and suspension height are estimated.
+      if(near&&road.wire&&len>1){
+        batch.surface=0
+        const colour=0x323838
+        const contact=(s:number,t:number,sag=0)=>{
+          const p=pt(s,t)
+          return at(p,height(...pt(s,0))+5.84-sag)
+        }
+        const spans=Math.ceil(len/36)
+        for(let i=0;i<spans;i++){
+          const start=i*len/spans,l=len/spans
+          for(const lane of road.wire==='both'?[-r*.49,r*.49]:[0]){
+            for(const wire of [lane-.29,lane+.29]){
+              const v=(j:number,t:number)=>contact(start+l*j/4,wire+t,Math.sin(j*Math.PI/4)*.073)
+              for(let j=0;j<4;j++){
+                batch.quad(v(j,-.014),v(j,.014),v(j+1,.014),v(j+1,-.014),colour)
+                const u=v(j,0),b=v(j+1,0)
+                batch.quad(u,b,[b[0],b[1]+.026,b[2]],[u[0],u[1]+.026,u[2]],colour)
+              }
+            }
+          }
+          if(l<10)continue
+          const t=r+.63
+          batch.quad(contact(start,-t),contact(start,t),contact(start+.024,t),contact(start+.024,-t),colour)
+          for(const side of [-1,1]){
+            const a=pt(start,t*side),base=height(...a),top=contact(start,0)[1]+.26
+            const v=(k:number)=>pt(start+.077*Math.cos(k*Math.PI/3),t*side+.077*Math.sin(k*Math.PI/3))
+            for(let k=0;k<6;k++)batch.wall(v(k),v(k+1),base,top,0x646a69)
+          }
+        }
+        batch.surface=1
+      }
       // Pave the gap between the carriageway and the mapped footway in the old centre.
       const centre=Math.hypot(...a)<1600
       if(centre&&main&&!type.endsWith('_link')){

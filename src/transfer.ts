@@ -1,10 +1,10 @@
 import {branch,leaves,tuft,blades} from './foliage'
 import * as T from 'three'
-import {leaf,bark,canopy,trunk} from './geometry'
+import {farLeaf,farCanopy,leaf,bark,canopy,trunk} from './geometry'
 import {stone,facades,paving} from './batch'
 
 // Only transfer unique vertex data. Tree geometry and material programs stay shared.
-const materials=[stone,facades,paving,canopy,trunk,leaves,blades]
+const materials=[stone,facades,paving,canopy,trunk,leaves,blades,farCanopy]
 export function pack(group:T.Group,buffers:ArrayBuffer[]){
  const attr=(a:T.BufferAttribute)=>{
   buffers.push(a.array.buffer as ArrayBuffer)
@@ -25,7 +25,7 @@ export function unpack(parts:ReturnType<typeof pack>){
   const material=materials[part.material]
   let mesh:T.Mesh
   if('instances' in part){
-   const instances=new T.InstancedMesh(material===leaves?branch:material===blades?tuft:material===canopy?leaf:bark,material,part.instances.array.length/16)
+   const instances=new T.InstancedMesh(material===farCanopy?farLeaf:material===leaves?branch:material===blades?tuft:material===canopy?leaf:bark,material,part.instances.array.length/16)
    instances.instanceMatrix=new T.InstancedBufferAttribute(part.instances.array,16)
    if(part.color)instances.instanceColor=new T.InstancedBufferAttribute(part.color.array,3)
    mesh=instances

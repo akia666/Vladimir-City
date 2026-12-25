@@ -90,6 +90,8 @@ def road(shape,tags,typ):
     obj=dict(type=typ,w=min(40,width))
     if name:obj['name']=name
     if tags.get('oneway') in ('-1','yes','true','1') or tags.get('junction')=='roundabout':obj['oneway']=True
+    if tags.get('trolley_wire') in ('yes','forward'):
+        obj['wire']='both' if not obj.get('oneway') and tags.get('trolley_wire')=='yes' else 'single'
     if tags.get('oneway')=='-1':shape=shape.reverse()
     if name and base!='rail':
         streets[name].append((shape.length,*shape.interpolate(.5,normalized=True).coords[0]))

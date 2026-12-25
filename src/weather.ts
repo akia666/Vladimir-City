@@ -4,6 +4,7 @@ import {seasonTint} from './foliage'
 import {officePass} from './addresses'
 
 export class Weather {
+ declination=0
  rain=0
  cloud=0
  mist=0
@@ -28,6 +29,7 @@ export class Weather {
  update(dt:number,p:T.Vector3){
   const key=this.choice.value,season=this.season.value
   this.time+=dt
+  this.declination=T.MathUtils.damp(this.declination,season==='winter'?-.35:season==='spring'?.14:season==='autumn'?-.105:0,.74,dt)
   const approach=(v:number,target:number,speed=1.5)=>T.MathUtils.damp(v,target,speed,dt)
   this.rain=approach(this.rain,key==='storm'?1:key==='rain'?.45:0)
   this.cloud=approach(this.cloud,key==='clear'?0:key==='clouds'?.45:.94)

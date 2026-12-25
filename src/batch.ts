@@ -113,7 +113,13 @@ facades.onBeforeCompile=shader=>{
   vec2 wallUV=vec2(dot(wp.xz,vec2(faceN.z,-faceN.x)),wp.y);
   vec2 pixel=max(fwidth(wallUV),vec2(.0001));
   float detail=1.-smoothstep(.025,.23,max(pixel.x,pixel.y));
-  if(kind>47.5){
+  if(kind>55.5){
+    float stoneJoint=seam(wallUV.y*2.35,.012,pixel.y*2.35);
+    float block=seam(wallUV.x*1.12+.5*mod(floor(wallUV.y*2.35),2.),.008,pixel.x);
+    diffuseColor.rgb*=1.-.095*detail*max(stoneJoint,block);
+    float beam=pow(.5+.5*cos(wallUV.x*1.02),2.);
+    totalEmissiveRadiance+=nightFactor*diffuseColor.rgb*vec3(1.,.61,.26)*(.22+.39*beam);
+  }else if(kind>47.5){
     vec2 coord=wp.xz*1.52;
     vec2 aa=fwidth(coord);
     float strips=seam(coord.x,.017,aa.x);

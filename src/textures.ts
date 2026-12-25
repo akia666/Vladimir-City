@@ -58,7 +58,7 @@ export function loadTextures(){
     vec2 coords=abs(faceN.y)>.65?wp.xz:wallUV;
     vec3 surface=texture2D(plaster,coords/2.6).rgb;
     if(abs(finishID-2.)<.1)surface=texture2D(brick,coords/2.).rgb;
-    if(abs(finishID-3.)<.1||kind>47.5)surface=texture2D(concrete,coords/3.).rgb;
+    if(abs(finishID-3.)<.1||(kind>47.5&&kind<55.))surface=texture2D(concrete,coords/3.).rgb;
     if(dot(surface,surface)>.001){
       float grainStrength=finishID==2.?1.45:.95;
       diffuseColor.rgb*=clamp(1.+grainStrength*(surface-dot(surface,vec3(.333))*.65-.18),.48,1.48);

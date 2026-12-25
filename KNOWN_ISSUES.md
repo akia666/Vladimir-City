@@ -11,8 +11,10 @@
 
 Shop fronts, interiors, sign positions and lighting are illustrative. Grass and leaf cards are decorative samples, with no species survey or exact plant placement. Detail changes at chunk boundaries. Cyclists can raise the front wheel visually without a separate balance simulation.
 The four custom storefronts approximate entrance orientation, dimensions, materials and signage from public references. The three supermarket doors stay closed. The central corridor in Kontinent is accessible on foot. The reception layout is illustrative. Most windows simulate depth. Opening hours and tenant names may change.
-Solar model assumes equinox, fixed UTC+3. PBR maps currently cover four major surfaces. HDR sky provides environment light while visible clouds are procedural.
+Solar model uses representative seasonal offsets with an equinox baseline and fixed UTC+3. PBR maps currently cover four major surfaces. HDR sky provides environment light while visible clouds are procedural.
 
 OSM brand tags can be outdated. Additional chain labels select an approximate facade and some share a building. Road wear and drains are decorative.
 
 Precipitation is a camera-local particle effect with no roof occlusion outside the office. Snow cover is a shader blend. Trees keep their leaves. Taxis and vans use approximate silhouettes. Sounds are synthetic, stereo-panned and distance attenuated for nearby vehicles. Birdsong, detailed braking, full acoustic geometry and realistic acoustic samples remain pending. WebGL2 only.
+
+Wire joints and poles are approximate. There is no electrical network simulation. Distant crowns face the camera. The four graphics profiles are differentiated by render scale and shadow resolution.

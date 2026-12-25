@@ -48,7 +48,7 @@ async function start(){
   reflection.update(renderer,scene,camera,active?dt:0)
   renderer.render(scene,camera)
   frames++
-  if(now-sample>=1000){fps=Math.round(frames*1000/(now-sample));el('fps').textContent=String(fps);frames=0;sample=now}
+  if(now-sample>=1000){fps=Math.round(frames*1000/(now-sample));ui.adapt(fps);el('fps').textContent=String(fps);frames=0;sample=now}
   if(now-hud>125||changed){
    hud=now
    document.body.classList.toggle('dark',sky.night)
@@ -59,7 +59,7 @@ async function start(){
   bearing(camera.rotation.y,sky.night)
   requestAnimationFrame(frame)
  }
- Object.assign(window,{metrics:()=>({x:p.x,y:p.y,z:p.z,fps,mode:player.mode,errors,ready:chunks.ready,loaded:chunks.count,total:chunks.total,...renderer.info.render,...renderer.info.memory})})
+ Object.assign(window,{metrics:()=>({x:p.x,y:p.y,z:p.z,fps,ratio:renderer.getPixelRatio(),mode:player.mode,errors,ready:chunks.ready,loaded:chunks.count,total:chunks.total,...renderer.info.render,...renderer.info.memory})})
  requestAnimationFrame(frame)
 }
 start().catch(e=>{el('loading').textContent='Ошибка запуска · '+e.message;console.error(e)})

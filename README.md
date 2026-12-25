@@ -30,3 +30,5 @@ npm run preview -- --host 127.0.0.1 --port 5198
 [Войти в офис с улицы Горького](https://akia666.github.io/Vladimir-City/?place=kontinent) · [Ливень в центре](https://akia666.github.io/Vladimir-City/?place=centre&weather=storm) · [Снег](https://akia666.github.io/Vladimir-City/?place=centre&weather=snow&season=winter)
 
 H скрывает интерфейс. Настройки погоды, сезона и громкости открываются через Esc. Чтобы войти в офис, двигайтесь прямо по ступеням.
+
+[Золотые ворота ночью](https://akia666.github.io/Vladimir-City/?hour=22) · [Степень точности зданий](reconstruction.json) · [План доработок](REALISM_ROADMAP.md)

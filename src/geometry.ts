@@ -69,7 +69,10 @@ function structure(m:Batch,b:Metadata,near:boolean){
   if(p.length<3)return
   let base=-Infinity,low=Infinity
   for(const a of p){const y=height(...a);base=Math.max(y,base);low=Math.min(low,y)}
-  if(landmark(m,b,base,low))return
+  m.surface=56
+  const special=landmark(m,b,base,low)
+  m.surface=0
+  if(special)return
   const hash=Math.abs(Math.floor(p[0][0]*31+p[0][1]*13))
   const top=base+b.h
   const sparse=/^(garage|garages|shed|hut|warehouse|industrial|barn|hangar|service)$/.test(b.type??'')
@@ -142,6 +145,24 @@ function structure(m:Batch,b:Metadata,near:boolean){
 
 export const bark=new T.CylinderGeometry(.48,1,1,9,1,true)
 export const leaf=new T.IcosahedronGeometry(1,1)
+export const farLeaf=new T.PlaneGeometry(2.26,2.24)
+export const farCanopy=new T.MeshLambertMaterial({side:T.DoubleSide})
+farCanopy.onBeforeCompile=shader=>{
+ shader.vertexShader='varying vec2 canopyUV;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+  canopyUV=position.xy;
+  vec4 mvPosition=modelViewMatrix*instanceMatrix[3];
+  mvPosition.xy+=position.xy*vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+  gl_Position=projectionMatrix*mvPosition;
+ `).replace('#include <normal_vertex>','#include <normal_vertex>\n vNormal=vec3(0.,.6,.8);')
+ shader.fragmentShader='varying vec2 canopyUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  float edge=length(canopyUV);
+  float breakup=sin(canopyUV.x*16.)*sin(canopyUV.y*12.)*.083+sin(canopyUV.x*31.+canopyUV.y*39.)*.042;
+  if(edge>1.+breakup)discard;
+  diffuseColor.rgb*=.91+.26*canopyUV.y-.24*edge+breakup;
+ `)
+}
+animateGreenery(farCanopy)
 export const canopy=new T.MeshLambertMaterial()
 export const trunk=new T.MeshLambertMaterial({color:0xb7a692})
 const green=[0x79954d,0x63814b,0x627d41,0x93a95a,0x638558,0x809953]
@@ -231,7 +252,7 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
   const foliage=near?new T.InstancedMesh(branch,leaves,points.length*18):null
   const tilt=new T.Euler()
   const lobes=near?5:1
-  const crowns=new T.InstancedMesh(leaf,canopy,points.length*(lobes+1))
+  const crowns=new T.InstancedMesh(near?leaf:farLeaf,near?canopy:farCanopy,points.length*(lobes+1))
   const trunks=new T.InstancedMesh(bark,trunk,points.length*(near?6:1))
   const mat=new T.Matrix4(),color=new T.Color()
   const axis=new T.Vector3(0,1,0),dir=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3(),center=new T.Vector3()

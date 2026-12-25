@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {nightFactor} from './batch'
 
 function card(x:number,y:number,w:number,h:number){
  const plane=new T.PlaneGeometry()
@@ -12,10 +13,12 @@ export const leaves=new T.MeshLambertMaterial({...cutout,color:0xeafabe})
 export const blades=new T.MeshLambertMaterial({...cutout,color:0xf0ffdc})
 
 blades.onBeforeCompile=shader=>{
- shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+ shader.uniforms.dusk=nightFactor
+ shader.fragmentShader='uniform float dusk;\n'+shader.fragmentShader.replace('#include <alphatest_fragment>',`
   diffuseColor.a*=1.-smoothstep(12.,36.,length(vViewPosition));
   #include <alphatest_fragment>
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.34,.105),.45);
+  totalEmissiveRadiance+=vec3(.057,.072,.022)*seasonTint*(1.-dusk);
  `)
 }
 

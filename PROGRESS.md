@@ -17,3 +17,5 @@
 13. Added a walkable office lobby, glass balconies, road wear and drainage, and exact brand tag matching. Local Chrome office round trip, stores, High lighting tests and geometry validation passed.
 
 14. Added weather and seasonal controls, wet roads, rain ripples, rain and snow particles, walking bob, vehicle and pedestrian details and user-enabled procedural Web Audio. Verified all quality presets and lobby access in Chrome.
+
+15. Added estimated trolley wires along tagged routes, night floodlighting for heritage buildings, distant crown billboards, hour links, seasonal solar offsets and adaptive render scale.
