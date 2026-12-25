@@ -1,3 +1,4 @@
+import {loadTextures} from './textures'
 import * as T from 'three'
 import {initTerrain} from './terrain'
 import {ChunkManager} from './chunks'
@@ -11,6 +12,7 @@ async function start(){
  const [city]=await Promise.all([fetch(import.meta.env.BASE_URL+'index.json').then(r=>r.json()),initTerrain()])
  const renderer=new T.WebGLRenderer({canvas:el('world'),antialias:true,powerPreference:'high-performance'})
  renderer.shadowMap.type=T.PCFShadowMap
+ loadTextures()
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.075,2000)
  scene.add(camera)
  const chunks=new ChunkManager(scene,city.chunks),sky=new Sky(scene),player=new Player(camera,renderer.domElement),life=new Life(scene)

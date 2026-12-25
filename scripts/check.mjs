@@ -59,7 +59,13 @@ async function place(s){
  await press('KeyM');await page.fill('#search',s);await press('Enter')
 }
 await shot('gate')
-if(!process.argv.includes('quick')){
+if(process.argv.includes('structures')){
+ await place('Мост через Клязьму');await shot('bridge')
+ await press('KeyF');await place('Мост через Клязьму');await shot('aerial')
+ await press('KeyF');await place('Лестница у Георгиевской');await shot('stairs')
+ await place('Суздальский проспект');await shot('residential')
+ assert.deepEqual(errors,[])
+}else if(!process.argv.includes('quick')){
  await bench('gate',5000)
  await press('KeyM');await page.waitForTimeout(300);await page.screenshot({path:'validation/map.jpg'})
  await page.fill('#search','Суздальский проспект');await page.locator('#results button').first().click();await shot('district')

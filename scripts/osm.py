@@ -67,8 +67,10 @@ def building(shape,tags,oid):
         b['levels']=levels
         b['h']=h or round(levels*3.1+0.8,1)
     if b['h']:known[k,typ].append(b['h'])
-    for prop,tag in [('name','name'),('roof','roof:shape')]:
-        if tag in tags:b[prop]=tags[tag]
+    for prop,tag in [('name','name'),('roof','roof:shape'),('material','building:material'),
+                     ('colour','building:colour'),('roofColour','roof:colour'),('year','start_date'),
+                     ('year','building:year'),('colour','building:color'),('roofColour','roof:color')]:
+        if tag in tags and prop not in b:b[prop]=tags[tag]
     chunks[k]['buildings'].append(b)
 def area(shape,typ):
     a,b,c,d=shape.bounds
@@ -79,6 +81,7 @@ def area(shape,typ):
                 if part.area>0.5:
                     chunks[i,j]['areas'].append(dict(type=typ,**poly(part)))
 widths={'motorway':10,'trunk':10,'primary':9,'secondary':8,'tertiary':7,'residential':5.5,'living_street':4,'unclassified':5,'service':3.5,'track':3,'rail':2,'footway':1.8,'steps':1.8,'path':1.2,'cycleway':2,'pedestrian':5,'bridleway':2,'busway':3.5,'road':5}
+bridges=[]
 def road(shape,tags,typ):
     name=tags.get('name')
     base=typ.removesuffix('_link')
@@ -93,14 +96,66 @@ def road(shape,tags,typ):
     if base in ['motorway','primary','secondary','tertiary','trunk','residential','unclassified','living_street','pedestrian']:
         lines.append([round(v) for p in shape.simplify(1.5).coords for v in p])
     points=coords(shape.segmentize(80))
+    count=number(tags.get('step_count'))
+    if typ=='steps' and count:obj['steps']=int(count)
+    if tags.get('bridge') not in (None,'no','false','0'):
+        obj['bridge']=True
+        bridges.append((points,obj))
+    elif typ=='steps':
+        split(points,obj,profile(points))
+    else:
+        split(points,obj)
+def profile(p):
+    s=[0]
+    for a,b in zip(p,p[1:]):s.append(s[-1]+math.dist(a,b))
+    return dict(p=p,s=s)
+def split(points,obj,profile=None,start=0):
     last=None
-    for a,b in zip(points,points[1:]):
+
+    for idx,(a,b) in enumerate(zip(points,points[1:])):
         if a==b:continue
         k=tile((a[0]+b[0])/2,(a[1]+b[1])/2)
         if k!=last:
-            chunks[k]['roads'].append(dict(p=[a,b],**obj))
+            section=dict(p=[a,b],**obj)
+            if profile:
+                section.update(profile=profile,offset=profile['s'][start+idx])
+
+            chunks[k]['roads'].append(section)
             last=k
         else:chunks[k]['roads'][-1]['p'].append(b)
+def bridge_profiles():
+    # Follow only unbranched continuations and preserve original way directions.
+    ends=defaultdict(list)
+    def endpoint(i,p):
+        obj=bridges[i][1]
+        return p,obj['type'].removesuffix('_link')
+    for i,(p,_) in enumerate(bridges):
+        for pt in (p[0],p[-1]):ends[endpoint(i,pt)].append(i)
+    used=set()
+    for i,(p,_) in enumerate(bridges):
+        if i in used:continue
+        chain=[(i,p)]
+        used.add(i)
+        for left in [False,True]:
+            while True:
+                j,seg=chain[0 if left else -1]
+                pt=seg[0 if left else -1]
+                neighbours=ends[endpoint(j,pt)]
+                if len(neighbours)!=2:break
+                k=next((k for k in neighbours if k not in used),None)
+                if k is None:break
+                a=bridges[k][0]
+                if a[-1 if left else 0]!=pt:a=a[::-1]
+                chain.insert(0 if left else len(chain),(k,a))
+                used.add(k)
+        track=[chain[0][1][0]]+[v for _,seg in chain for v in seg[1:]]
+        forward,back=profile(track),profile(track[::-1])
+        start=0
+        for k,seg in chain:
+            pts,obj=bridges[k]
+            if pts==seg:split(pts,obj,forward,start)
+            else:split(pts,obj,back,len(track)-start-len(seg))
+            start+=len(seg)-1
 def land(t):
     natural=t.get('natural')
     use=t.get('landuse')
@@ -147,7 +202,10 @@ for obj in areas().with_filter(osm.filter.KeyFilter('building','highway','railwa
             continue
         errors+=1
         if errors<5: print(obj.id,e,flush=True)
+bridge_profiles()
 print('Output tiles',len(chunks),'errors',errors,flush=True)
+print('Metadata',{k:sum(k in b for c in chunks.values() for b in c['buildings']) for k in ['material','colour','roofColour','year']})
+print('Bridges',len(bridges),'steps',sum(r['type']=='steps' for c in chunks.values() for r in c['roads']),flush=True)
 defaults={'apartments':16,'office':13,'commercial':8,'school':11,'hospital':15,'industrial':8,'warehouse':7,'house':5.5,'detached':5.5,'church':15,'cathedral':18,'gatehouse':15,'garage':3,'garages':3,'shed':3,'hut':3,'retail':5,'kiosk':3}
 def save(path,data):
     raw=json.dumps(data,ensure_ascii=False,separators=(',',':'),allow_nan=False).encode('utf8')
@@ -171,5 +229,6 @@ for name,segments in sorted(streets.items()):
     names.append(dict(name=name,x=round(x,2),z=round(z,2)))
 save(out/'index.json',dict(chunks=sorted(map(key,chunks)),streets=names,lines=lines,boundary=[poly(p) for p in polygons(city.simplify(2))]))
 print('Street names',len(names),'lines',len(lines),{k:sum(len(c[k]) for c in chunks.values()) for k in next(iter(chunks.values()))})
+
 
 

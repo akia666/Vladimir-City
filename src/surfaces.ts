@@ -1,3 +1,4 @@
+import {drawStructure} from './structures'
 import type { Chunk, Point } from './types'
 import { Batch, at, dist, mix, triangulate } from './batch'
 import { height } from './terrain'
@@ -45,14 +46,16 @@ export function land(batch:Batch,ix:number,iz:number,data:Chunk){
     }
   }
   for(const area of data.areas){
-    batch.surface=area.type==='parking'?1:0
+    batch.surface=area.type==='parking'?1:area.type==='water'?3:4
     const offset=area.type==='parking'?.045:area.type==='water'?.035:.021
     triangulate(area.p,area.holes,(a,b,c)=>drape(batch,[a,b,c],offset,shades[area.type]??0xc2c5ad))
   }
 }
 
 export function roads(batch:Batch,data:Chunk,near:boolean){
-  for(const {p,w,type,oneway} of data.roads){
+  for(const road of data.roads){
+    if(road.bridge||road.type==='steps'){drawStructure(batch,road,near);continue}
+    const {p,w,type,oneway}=road
     const walk=/^(path|footway|pedestrian|steps|cycleway|bridleway|track)$/.test(type)
     const rail=type==='rail'
     batch.surface=walk?2:1
@@ -91,3 +94,4 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
     }
   }
 }
+

@@ -1,7 +1,7 @@
 import type {City,Place,Chunk,Point} from './types'
 export const el=<T extends HTMLElement=HTMLElement>(id:string)=>document.getElementById(id) as T
 export const gate={x:-98,z:350,name:'Золотые ворота'}
-const sights=[gate,{name:'Соборная площадь',x:588,z:126},{name:'Успенский собор',x:628,z:244},{name:'Дмитриевский собор',x:761,z:107}]
+const sights=[gate,{name:'Мост через Клязьму',x:730.375,z:828.075},{name:'Лестница у Георгиевской',x:281.36,z:378.77},{name:'Соборная площадь',x:588,z:126},{name:'Успенский собор',x:628,z:244},{name:'Дмитриевский собор',x:761,z:107}]
 const compass=['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ']
 function surface(id:string){
  const canvas=el<HTMLCanvasElement>(id)

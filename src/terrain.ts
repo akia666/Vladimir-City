@@ -1,7 +1,7 @@
 import {X,Z} from './projection'
 let samples:Int16Array
 export async function initTerrain(){
- const response=await fetch(import.meta.env.BASE_URL+'dem.bin')
+ const response=await fetch((import.meta.env?.BASE_URL??'/')+'dem.bin')
  samples=new Int16Array(await response.arrayBuffer())
  if(samples.length!==2048**2)throw Error('Повреждены данные высот')
 }
@@ -21,3 +21,4 @@ export function height(x:number,z:number){
  const i=Math.floor(x/8)*8,j=Math.floor(z/8)*8,a=(x-i)/8,b=(z-j)/8
  return sample(i,j)*(1-Math.max(a,b))+sample(i+8,j+8)*Math.min(a,b)+(a>b?sample(i+8,j)*(a-b):sample(i,j+8)*(b-a))
 }
+

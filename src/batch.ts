@@ -36,7 +36,17 @@ paving.onBeforeCompile=shader=>{
     #include <color_fragment>
     vec2 sampleWidth=fwidth(worldXZ);
     float footprint=max(sampleWidth.x,sampleWidth.y);
-    if(surfaceKind>.5 && footprint<.3){
+    if(surfaceKind>3.5){
+      float patchiness=noise2d(worldXZ*.18)*.48+noise2d(worldXZ*.9)*.35+noise2d(worldXZ*3.2)*.17;
+      float blades=(grain(floor(worldXZ*vec2(48.,26.)))-.5)*(1.-smoothstep(.025,.12,footprint));
+      diffuseColor.rgb*=mix(vec3(.39,.55,.39),vec3(1.,1.02,.86),patchiness)+blades*.31;
+    }else if(surfaceKind>2.5){
+      float ripple=noise2d(worldXZ*vec2(.65,4.4))-.5;
+      float wave=noise2d(worldXZ*vec2(.25,1.3))-.5;
+      float grazing=1.-abs(normalize(vViewPosition).z);
+      float glint=smoothstep(.22,.42,ripple+.25*wave)*(1.-smoothstep(.1,.45,footprint));
+      diffuseColor.rgb=mix(vec3(.043,.16,.17),vec3(.31,.49,.59),clamp(.42+wave*.21+ripple*.28+grazing*.47,0.,1.))+glint*.25;
+    }else if(surfaceKind>.5 && footprint<.3){
       float coarse=noise2d(worldXZ*1.65)-.5;
       float fine=(grain(floor(worldXZ*90.))-.5)*(1.-smoothstep(.012,.065,footprint));
       float graininess=surfaceKind<1.5?.24:.09;
@@ -55,28 +65,77 @@ paving.onBeforeCompile=shader=>{
 // A metric grid per wall keeps the windows stable across arbitrary footprint
 // orientations. Avoid thousands of individual window meshes or decal z-fighting.
 facades.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec2 bay;\n'+shader.vertexShader.replace('#include <uv_vertex>','bay = uv;')
+  const vars='varying vec2 bay; varying vec3 wp; varying float kind; varying vec3 faceN;\n'
+  shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <uv_vertex>','bay = uv; wp=position; kind=finish; faceN=normal;')
   shader.uniforms.nightFactor=nightFactor
-  shader.fragmentShader='varying vec2 bay; uniform float nightFactor;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader=vars+`uniform float nightFactor;
+    float grain(vec2 p){
+      vec3 a=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
+      a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float seam(float f,float width,float aa){
+      return (1.-smoothstep(width-aa,width+aa,abs(fract(f+.5)-.5)))*(1.-smoothstep(.18,.6,aa));
+    }
+  `+shader.fragmentShader.replace('#include <color_fragment>',`
   #include <color_fragment>
+  float finishID=mod(floor(kind+.5),8.);
+  float style=floor((kind+.5)/8.);
+  vec2 wallUV=vec2(dot(wp.xz,vec2(faceN.z,-faceN.x)),wp.y);
+  vec2 pixel=max(fwidth(wallUV),vec2(.0001));
+  float detail=1.-smoothstep(.025,.23,max(pixel.x,pixel.y));
+  if(kind>47.5){
+    vec2 coord=wp.xz*1.52;
+    vec2 aa=fwidth(coord);
+    float strips=seam(coord.x,.017,aa.x);
+    float patina=grain(floor(coord*vec2(1.,.12)))-.5;
+    diffuseColor.rgb*=1.-strips*.32+patina*.094;
+  }else if(detail>.001){
+    float rough=(grain(floor(wallUV*62.))-.5)*.064;
+    if(abs(finishID-2.)<.1){
+      vec2 brickSize=vec2(.27,.083),q=wallUV/brickSize;
+      q.x+=mod(floor(q.y),2.)*.5;
+      float mortar=max(seam(q.x,.019,pixel.x/.27),seam(q.y,.06,pixel.y/.083));
+      rough+=(grain(floor(q))-.5)*.21;
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.47,.4),mortar*.64*detail);
+    }else if(abs(finishID-3.)<.1){
+      rough-=.39*max(seam(bay.x,.006,fwidth(bay.x)),seam(bay.y,.009,fwidth(bay.y)));
+      rough+=(grain(floor(bay))-.5)*.078;
+    }else if(abs(finishID-4.)<.1){
+      rough-=.45*seam(wallUV.y*5.8,.047,pixel.y*5.8);
+      rough+=(grain(floor(wallUV*vec2(.18,5.8)))-.5)*.19;
+    }else if(abs(style-1.)<.1&&bay.y<1.){
+      rough-=.23*seam(wallUV.y*2.35,.025,pixel.y*2.35);
+    }
+    diffuseColor.rgb*=1.+rough*detail;
+  }
   if (bay.x >= 0.0) {
     vec2 pos = fract(bay);
-    vec2 d = abs(pos-vec2(0.5,0.54));
+    bool historic=abs(style-1.)<.1;
+    bool office=abs(style-2.)<.1;
+    bool house=abs(style-3.)<.1;
+    vec2 size=historic?vec2(.196,.28):office?vec2(.394,.32):house?vec2(.215,.225):vec2(.26,.235);
+    vec2 d = abs(pos-vec2(0.5,0.535));
     vec2 aa = clamp(fwidth(bay)*0.6,vec2(0.001),vec2(0.22));
-    float tint=fract(52.982 * fract(dot(floor(bay), vec2(0.06711,0.00583))));
-    vec3 glass=mix(vec3(0.12,0.16,0.19),vec3(0.34,0.395,0.43),tint*0.52+pos.y*0.48);
-    vec2 frame=1.-smoothstep(vec2(0.247,0.278)-aa,vec2(0.247,0.278)+aa,d);
-    vec2 pane=1.-smoothstep(vec2(0.22,0.251)-aa,vec2(0.22,0.251)+aa,d);
-    float bars=smoothstep(0.009-aa.x,0.009+aa.x,d.x)*smoothstep(0.009-aa.y,0.009+aa.y,abs(pos.y-0.65));
-    float reveal=smoothstep(0.71-aa.y,0.76+aa.y,pos.y);
-    vec3 trim=diffuseColor.rgb*(0.78+0.35*step(pos.y,0.30));
-    vec3 interior=mix(trim,glass*(1.-0.38*reveal),bars);
+    float tint=grain(floor(bay)+floor(faceN.xz*11.));
+    float sky=clamp(normalize(wp-cameraPosition).y*1.2+.48,0.,1.);
+    vec3 glass=mix(vec3(.038,.055,.067),vec3(.34,.485,.59),tint*.34+sky*.46+pos.y*.2);
+    if(tint<.22 && pos.y>.49+tint)glass=mix(glass,vec3(.49,.46,.39),.72);
+    vec2 frame=1.-smoothstep(size+.035-aa,size+.035+aa,d);
+    vec2 pane=1.-smoothstep(size-aa,size+aa,d);
+    float mullion=office?abs(d.x-.128):d.x;
+    float bars=smoothstep(.009-aa.x,.009+aa.x,mullion);
+    if(!office)bars*=smoothstep(.009-aa.y,.009+aa.y,abs(pos.y-(historic?.648:.685)));
+    float reveal=smoothstep(size.y-.065-aa.y,size.y-.01+aa.y,pos.y-.535);
+    vec3 trim=office?vec3(.115,.13,.14):vec3(.78,.765,.69);
+    vec3 interior=mix(trim,glass*(1.-0.45*reveal),bars);
+    if(pos.y<.535-size.y-.032&&pos.y>.535-size.y-.09&&d.x<size.x+.046) diffuseColor.rgb*=.72;
+    if(historic && abs(pos.y-.96)<.021)diffuseColor.rgb=mix(diffuseColor.rgb,trim,.72);
     float lit=step(.73,tint)*pane.x*pane.y*bars*nightFactor;
     totalEmissiveRadiance+=lit*vec3(1.,.64,.26)*(.46+.52*fract(tint*41.7));
     diffuseColor.rgb=mix(diffuseColor.rgb,trim,frame.x*frame.y);
     diffuseColor.rgb=mix(diffuseColor.rgb,interior,pane.x*pane.y);
-    if(bay.y<0.18) diffuseColor.rgb*=0.68;
-    if(bay.y<0.) diffuseColor.rgb*=0.84;
+    if(bay.y<0.18) diffuseColor.rgb*=.42+.26*smoothstep(-.04,.18,bay.y);
   }
   `)
 }
@@ -146,7 +205,7 @@ export class Batch {
     geo.setAttribute('color',new T.BufferAttribute(this.colors.slice(0,this.count),3,true))
     geo.setAttribute('normal',new T.BufferAttribute(this.normals.slice(0,this.count),3,true))
     if(this.uv)geo.setAttribute('uv',new T.BufferAttribute(this.uv.slice(0,this.count*2/3),2))
-    if(!cast)geo.setAttribute('finish',new T.BufferAttribute(this.finish?.slice(0,this.count/3)??new Uint8Array(this.count/3),1))
+    if(!cast||this.detailed)geo.setAttribute('finish',new T.BufferAttribute(this.finish?.slice(0,this.count/3)??new Uint8Array(this.count/3),1))
     const mesh=new T.Mesh(geo,this.detailed?facades:geo.hasAttribute('finish')?paving:stone)
     mesh.castShadow=cast
     mesh.receiveShadow=true

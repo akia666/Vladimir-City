@@ -1,13 +1,14 @@
 import * as THREE from 'three'
 import {height} from './terrain'
+import {surfaceHeight} from './structures'
 import type {Chunk,Point} from './types'
 import {nearby,separate} from './player'
 
-type Lane={a:Point,b:Point,key:string,end:string,dx:number,dz:number,length:number,offset:number,speed:number,walk:boolean}
-type Agent={lane:Lane,d:number,x:number,z:number,speed:number,yaw:number,age:number,blocked:number,color:number,bias:number,pace:number}
+type Lane={a:Point,b:Point,key:string,end:string,dx:number,dz:number,length:number,offset:number,speed:number,walk:boolean,raised:boolean,limit:number}
+type Agent={lane:Lane,d:number,x:number,y:number,z:number,speed:number,yaw:number,age:number,blocked:number,color:number,bias:number,pace:number}
 type Lamp={x:number,z:number,dx:number,dz:number,signal:boolean}
 const carTypes=/^(trunk|primary|secondary|tertiary|residential|unclassified|living_street|motorway)(_link)?$/
-const walkTypes=/^(footway|pedestrian|path|sidewalk)$/
+const walkTypes=/^(footway|pedestrian|path|sidewalk|steps)$/
 const coats=[0x9a6f53,0x646e6a,0x424957,0xab9d80,0x6a5654,0x46534c,0x867b6c]
 const paint=[0xf1ede4,0x333e47,0x758594,0xc0c1ba,0x8c4d42,0x9b9587,0x444543]
 const key=(a:Point,walk:boolean)=>(walk?'p':'v')+Math.round(a[0]*10)+','+Math.round(a[1]*10)
@@ -90,12 +91,12 @@ export class Life {
     this.graph.clear()
     this.lanes=[];this.poles=[];this.signals=[]
     const ids=new Set<string>()
-    const add=(a:Point,b:Point,walk:boolean,offset:number,speed:number)=>{
+    const add=(a:Point,b:Point,walk:boolean,offset:number,speed:number,raised:boolean,limit:number)=>{
       const start=key(a,walk),end=key(b,walk),id=start+'>'+end
       const length=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(length<.1||ids.has(id))return
       ids.add(id)
-      const lane={a,b,key:start,end,dx:(b[0]-a[0])/length,dz:(b[1]-a[1])/length,length,offset,speed,walk}
+      const lane={a,b,key:start,end,dx:(b[0]-a[0])/length,dz:(b[1]-a[1])/length,length,offset,speed,walk,raised,limit}
       this.lanes.push(lane)
       if(!this.graph.has(start))this.graph.set(start,[])
       this.graph.get(start)!.push(lane)
@@ -108,16 +109,18 @@ export class Life {
       for(const road of chunk.roads){
         const walk=walkTypes.test(road.type)
         if(!walk&&!carTypes.test(road.type))continue
-        const speed=walk?1.32:road.w>=7?10:6.5
+        const raised=!!road.bridge||road.type==='steps'
+        const limit=raised?Math.max(0,road.w/2-(walk?0.34:1.04)):Infinity
+        const speed=road.type==='steps'?0.85:walk?1.32:road.w>=7?10:6.5
         const offset=walk?0.31:road.oneway&&road.w<5.2?0:Math.min(2.2,road.w*.23)
         let next=15
         for(let i=1;i<road.p.length;i++){
           const a=road.p[i-1],b=road.p[i]
           if((Math.max(a[0],b[0])<p.x-260)||(Math.min(a[0],b[0])>p.x+260)||
              (Math.max(a[1],b[1])<p.z-260)||(Math.min(a[1],b[1])>p.z+260))continue
-          const lane=add(a,b,walk,offset,speed)
-          if(walk||!road.oneway)add(b,a,walk,offset,speed)
-          if(!lane||walk||road.w<5)continue
+          const lane=add(a,b,walk,offset,speed,raised,limit)
+          if(walk||!road.oneway)add(b,a,walk,offset,speed,raised,limit)
+          if(!lane||walk||road.w<5||raised)continue
           const {dx,dz,length}=lane
           for(;next<length;next+=38){
             const x=a[0]+dx*next-dz*(road.w/2+.24),z=a[1]+dz*next+dx*(road.w/2+.24)
@@ -159,13 +162,14 @@ export class Life {
       const {walk,dx,dz,offset,length,a}=lane
       if(walk?people>=65||length<3:cars>=35||length<8)continue
       const d=length*this.random(),bias=walk?(this.random()-.5)*.49:0
-      const x=a[0]+dx*d-dz*(offset+bias),z=a[1]+dz*d+dx*(offset+bias)
+      const side=THREE.MathUtils.clamp(offset+bias,-lane.limit,lane.limit)
+      const x=a[0]+dx*d-dz*side,z=a[1]+dz*d+dx*side
       const dist=Math.hypot(p.x-x,p.z-z)
       if(dist>(walk?135:190)||dist<(this.time<2?6:38))continue
       if(this.agents.some(b=>Math.hypot(b.x-x,b.z-z)<(walk?2.5:9)))continue
       if(nearby(chunks,x,z,1).some(box=>separate({x,z},walk?0.24:1,box)))continue
       const colors=walk?coats:paint
-      this.agents.push({lane,d,x,z,speed:0,yaw:Math.atan2(dx,dz),age:0,blocked:0,
+      this.agents.push({lane,d,x,z,y:this.elevation(lane,x,z),speed:0,yaw:Math.atan2(dx,dz),age:0,blocked:0,
         color:colors[Math.floor(this.random()*colors.length)],bias,pace:.8+.28*this.random()})
       if(walk)people++
       else cars++
@@ -173,6 +177,13 @@ export class Life {
   }
   private green(dx:number,dz:number){
     return (Math.abs(dx)>Math.abs(dz))===(this.time%26<13)
+  }
+  private elevation(l:Lane,x:number,z:number){
+    // Sample only the current route. Traffic on the lower road should never
+    // follow a bridge with an unrelated XY crossing.
+    if(!l.raised)return height(x,z)+(l.walk?0.13:.07)
+    const d=THREE.MathUtils.clamp((x-l.a[0])*l.dx+(z-l.a[1])*l.dz,0,l.length)
+    return surfaceHeight(this.seen,l.a[0]+l.dx*d,l.a[1]+l.dz*d)
   }
   private step(a:Agent,dt:number,p:THREE.Vector3){
     const {walk,dx,dz,speed}=a.lane
@@ -186,9 +197,9 @@ export class Life {
       if(walk)swerve=r>0?-.63:.63
       target=Math.min(target,Math.max(0,(f-gap)*1.25))
     }
-    if(Math.abs(p.y-height(a.x,a.z))<3.2)avoid(p,walk?0.7:1.55,walk?0.85:3.4)
+    if(Math.abs(p.y-1.6-a.y)<2.6)avoid(p,walk?0.7:1.55,walk?0.85:3.4)
     for(const b of this.agents){
-      if(a===b||Math.abs(a.x-b.x)>24||Math.abs(a.z-b.z)>24)continue
+      if(a===b||Math.abs(a.x-b.x)>24||Math.abs(a.z-b.z)>24||Math.abs(a.y-b.y)>2.6)continue
       avoid(b,walk?0.52:1.55,walk?0.76:b.lane.walk?3.5:5.3)
     }
     if(!walk&&!this.green(dx,dz)){
@@ -214,7 +225,7 @@ export class Life {
       if(!next)return false
       a.lane=next
     }
-    const l=a.lane,side=l.offset+a.bias+swerve
+    const l=a.lane,side=THREE.MathUtils.clamp(l.offset+a.bias+swerve,-l.limit,l.limit)
     const x=l.a[0]+l.dx*a.d-l.dz*side,z=l.a[1]+l.dz*a.d+l.dx*side
     const ease=Math.min(1,dt*(walk?5:9))
     const oldX=a.x,oldZ=a.z
@@ -224,11 +235,12 @@ export class Life {
     for(const box of this.obstacles){
       if(separate(a,walk?0.24:.95,box)&&Math.hypot(a.x-x,a.z-z)>2.6){a.x=oldX;a.z=oldZ;return false}
     }
+    a.y=this.elevation(l,a.x,a.z)
     return true
   }
   private obstacles:ReturnType<typeof nearby>=[]
   private draw(a:Agent,night:boolean){
-    const {x,z,yaw,color}=a,y=height(x,z)+(a.lane.walk?0.13:.07)
+    const {x,y,z,yaw,color}=a
     const dx=Math.sin(yaw),dz=Math.cos(yaw)
     if(a.lane.walk){
       const swing=.45*Math.sin(a.age*4.6)*Math.min(1,a.speed)
@@ -241,7 +253,7 @@ export class Life {
         this.parts.add(x+dz*.237*s-dx*v,y+1.134,z-dx*.237*s-dz*v,.114,.59,.152,yaw,color,-s*swing)
       }
     }else{
-      const grade=(height(x+dx*1.31,z+dz*1.31)-height(x-dx*1.31,z-dz*1.31))/2.62
+      const grade=THREE.MathUtils.clamp((this.elevation(a.lane,x+dx*1.31,z+dz*1.31)-this.elevation(a.lane,x-dx*1.31,z-dz*1.31))/2.62,-.3,.3)
       const tilt=-Math.atan(grade)
       this.parts.add(x,y+.617,z,1.79,.673,4.14,yaw,color,tilt)
       this.parts.add(x-dx*.19,y+1.168-grade*.19,z-dz*.19,1.56,.487,2.38,yaw,0x47535a,tilt)

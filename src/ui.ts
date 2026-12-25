@@ -28,7 +28,9 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  const canvas=renderer.domElement,menu=el<HTMLDialogElement>('menu'),p=cam.position
  const jump=(place:Place)=>{
   let yaw=-1.42,pitch=.225
-  if(place===gate)yaw=-1.54
+  if(place.name==='Мост через Клязьму'){yaw=.58;pitch=-.1}
+  else if(place.name==='Лестница у Георгиевской'){yaw=.515;pitch=-.14}
+  else if(place===gate)yaw=-1.54
   else if(place.name==='Успенский собор'){yaw=-2.104;pitch=.32}
   else if(place.name==='Дмитриевский собор'){yaw=-1.146;pitch=.23}
   else {yaw=place.name==='Соборная площадь'?-2.54:0;pitch=.03}

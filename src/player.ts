@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {height} from './terrain'
+import {surfaceHeight,resolveRailings} from './structures'
 import type {Chunk} from './types'
 
 type Building=Chunk['buildings'][number]
@@ -155,6 +156,8 @@ export class Player {
   private velocity=new THREE.Vector3()
   private eye=1.7
   private foot=0
+  private spawnAltitude?:number
+  private stepCorrection=0
   private camera:THREE.PerspectiveCamera
   private cycle?:THREE.Group
   constructor(camera:THREE.PerspectiveCamera,canvas:HTMLCanvasElement){
@@ -194,7 +197,9 @@ export class Player {
   teleport(x:number,z:number,yaw:number,pitch:number,altitude:number){
     this.stop()
     this.eye=1.7
-    this.foot=height(x,z)+.1+Math.max(0,altitude)
+    this.spawnAltitude=Math.max(0,altitude)
+    this.stepCorrection=0
+    this.foot=height(x,z)+.1+this.spawnAltitude
     this.camera.position.set(x,this.foot+this.eye,z)
     this.camera.rotation.set(pitch,yaw,0,'YXZ')
   }
@@ -204,6 +209,12 @@ export class Player {
     if(!active || dt<=0)return
     dt=Math.min(.1,dt)
     const p=this.camera.position,v=this.velocity
+    // At teleport, the destination's chunks may still be in transit. Resolve
+    // against the upper deck once, then use the feet to select the right level.
+    if(this.spawnAltitude!==undefined){
+      this.foot=surfaceHeight(chunks,p.x,p.z)+this.spawnAltitude
+      this.spawnAltitude=undefined
+    }
     const down=(key:string)=>Number(this.keys.has(key))
     const fast=down('ShiftLeft')||down('ShiftRight'),ctrl=down('KeyC')||down('ControlLeft')||down('ControlRight')
     const fly=this.mode==='fly',bike=this.mode==='bike'
@@ -224,6 +235,7 @@ export class Player {
     let cx=p.x,cz=p.z,close=nearby(chunks,cx,cz,7)
     for(let i=0;i<steps;i++){
       p.x+=v.x*sub;p.z+=v.z*sub
+      resolveRailings(chunks,p,this.foot)
       let ground=height(p.x,p.z)+.1
       let ceiling=fly?ground+195:Infinity
       for(let pass=0;pass<4;pass++){
@@ -264,7 +276,9 @@ export class Player {
         }
         if(!hit)break
       }
-      ground=Math.max(ground,height(p.x,p.z)+.1)
+      ground=Math.max(ground,surfaceHeight(chunks,p.x,p.z,this.foot))
+      const above=surfaceHeight(chunks,p.x,p.z)
+      if(above>ground+this.eye+.55)ceiling=Math.min(ceiling,above-this.eye-.55)
       if(!fly){
         if(this.jump && this.foot<=ground+.06 && !ctrl)v.y=bike?2:4.7
         v.y=Math.max(-48,v.y-9.81*sub)
@@ -272,17 +286,28 @@ export class Player {
       this.jump=false
       this.foot+=v.y*sub
       if(this.foot>ceiling){this.foot=ceiling;v.y=Math.min(0,v.y)}
-      if(this.foot<=ground || (!fly&&v.y<=0&&ground>=this.foot-.04&&v.y>-.6)){
+      if(this.foot<=ground || (!fly&&v.y<=0&&ground>=this.foot-.24&&v.y>-.6)){
+        const step=ground-this.foot
+        if(!fly&&Math.abs(step)>.035&&Math.abs(step)<.36){
+          this.stepCorrection=THREE.MathUtils.clamp(this.stepCorrection-step,-.24,.24)
+        }
         this.foot=ground;v.y=Math.max(0,v.y)
       }
     }
     this.eye=THREE.MathUtils.damp(this.eye,bike?1.55:ctrl&&!fly?1.09:1.7,14,dt)
-    p.y=this.foot+this.eye
+    this.stepCorrection*=Math.exp(-dt*17)
+    p.y=this.foot+this.eye+this.stepCorrection
     if(bike&&this.cycle){
+      const dx=-Math.sin(this.camera.rotation.y),dz=-Math.cos(this.camera.rotation.y)
+      const front=surfaceHeight(chunks,p.x+.65*dx,p.z+.65*dz,this.foot)
+      const rear=surfaceHeight(chunks,p.x-.43*dx,p.z-.43*dz,this.foot)
+      const tilt=Math.abs(front-rear)<.6?Math.atan2(front-rear,1.08):0
       this.cycle.rotation.x=-this.camera.rotation.x
-      this.cycle.position.set(0,-this.eye,0).applyQuaternion(this.cycle.quaternion)
+      this.cycle.position.set(0,-this.eye-this.stepCorrection,0).applyQuaternion(this.cycle.quaternion)
+      this.cycle.rotation.x+=tilt
     }
   }
 }
+
 
 

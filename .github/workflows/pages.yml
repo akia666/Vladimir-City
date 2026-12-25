@@ -26,6 +26,7 @@ jobs:
         id: pages
       - uses: astral-sh/setup-uv@v6
       - run: npm ci
+      - run: node scripts/textures.mjs
       - run: npm run osm
       - run: npm run dem
       - run: npm run build -- --base="${{ steps.pages.outputs.base_path }}/"
