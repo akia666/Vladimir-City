@@ -11,3 +11,4 @@
 
 Shop fronts, interiors, sign positions and lighting are illustrative. Grass and leaf cards are decorative samples, with no species survey or exact plant placement. Detail changes at chunk boundaries. Cyclists can raise the front wheel visually without a separate balance simulation.
 The four custom storefronts approximate entrance orientation, dimensions, materials and signage from public references. Their doors are closed. Interior graphics simulate depth. Opening hours and tenant names may change.
+Solar model assumes equinox, fixed UTC+3. PBR maps currently cover four major surfaces. HDR sky provides environment light while visible clouds are procedural.

@@ -16,8 +16,8 @@ export function triangulate(p:Point[], holes:Point[][]=[], emit:(a:Point,b:Point
 
 const palette=new Map<number,T.Color>()
 export const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
-export const facades=stone.clone()
-export const paving=stone.clone()
+export const facades=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})
+export const paving=facades.clone()
 export const nightFactor={value:0}
 export const water={
  reflection:{value:null as T.Texture|null},elapsed:{value:0},
@@ -104,11 +104,7 @@ facades.onBeforeCompile=shader=>{
   }else if(detail>.001){
     float rough=(grain(floor(wallUV*62.))-.5)*.064;
     if(abs(finishID-2.)<.1){
-      vec2 brickSize=vec2(.27,.083),q=wallUV/brickSize;
-      q.x+=mod(floor(q.y),2.)*.5;
-      float mortar=max(seam(q.x,.019,pixel.x/.27),seam(q.y,.06,pixel.y/.083));
-      rough+=(grain(floor(q))-.5)*.21;
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.52,.47,.4),mortar*.64*detail);
+      rough*=.45;
     }else if(abs(finishID-3.)<.1){
       rough-=.39*max(seam(bay.x,.006,fwidth(bay.x)),seam(bay.y,.009,fwidth(bay.y)));
       rough+=(grain(floor(bay))-.5)*.078;
@@ -189,6 +185,7 @@ facades.onBeforeCompile=shader=>{
     if(tint<.22 && pos.y>.49+tint)glass=mix(glass,vec3(.49,.46,.39),.72);
     vec2 frame=1.-smoothstep(size+.035-aa,size+.035+aa,d);
     vec2 pane=1.-smoothstep(size-aa,size+aa,d);
+    glassMask=pane.x*pane.y;
     float mullion=office?abs(d.x-.128):d.x;
     float bars=smoothstep(.009-aa.x,.009+aa.x,mullion);
     if(!office)bars*=smoothstep(.009-aa.y,.009+aa.y,abs(pos.y-(historic?.648:.685)));

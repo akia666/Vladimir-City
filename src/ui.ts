@@ -94,6 +94,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
    if(e.code==='KeyM'&&atlas.dialog.open&&document.activeElement!==el('search'))atlas.dialog.close()
    return
   }
+  if(e.code==='KeyH')document.body.classList.toggle('clean')
   if(e.code==='Escape'){e.preventDefault();menu.showModal();document.exitPointerLock()}
   if(e.code==='KeyM'){e.preventDefault();showMap()}
   if(e.code==='KeyB')mode(player.mode==='bike'?'walk':'bike')
@@ -105,8 +106,9 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  quality.selectedIndex=Number(localStorage.getItem('quality')??1)
  function resize(){
   const q=quality.selectedIndex
-  renderer.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.6][q]))
+  renderer.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.6,2][q]))
   renderer.setSize(innerWidth,innerHeight,false)
+  sky.quality(q)
   renderer.shadowMap.enabled=q>0
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()
   if(atlas.dialog.open)atlas.draw()

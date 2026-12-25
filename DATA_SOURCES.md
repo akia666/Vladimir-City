@@ -56,3 +56,5 @@ The following sources informed original geometric approximations and drawn lette
 - w107694586 — [Magnit, Severnaya 12](https://ndn33.ru/estate/salecommercial/5360)
 - r6545504 — [Pyaterochka, Lakina 139D](https://ndn33.ru/estate/rentcommercial/91873)
 - r9386255 — [Pyaterochka, Nizhnyaya Dubrova 48](https://vgv33.ru/vladimir/streets/nizhnyaya-dubrova/048.htm) and [Novopark area photos](https://stroimgroup.ru/zhk-novo-park/)
+
+[Poly Haven CC0](https://polyhaven.com/license) 1K OpenGL normals and ARM maps for [asphalt](https://polyhaven.com/a/asphalt_02), [pavers](https://polyhaven.com/a/brick_pavement_03), [brick](https://polyhaven.com/a/brick_wall_02) and [concrete](https://polyhaven.com/a/concrete_wall_004). [Overcast Soil Pure Sky](https://polyhaven.com/a/overcast_soil_puresky) supplies HDR image-based lighting. [Central street photos](https://wikiway.com/russia/vladimir/) are visual references only. Street massing is approximate.

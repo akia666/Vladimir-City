@@ -1,3 +1,4 @@
+import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {RiverReflection} from './reflections'
 import {loadTextures} from './textures'
 import * as T from 'three'
@@ -13,8 +14,13 @@ async function start(){
  const [city]=await Promise.all([fetch(import.meta.env.BASE_URL+'index.json?v='+import.meta.env.VITE_CITY_VERSION).then(r=>r.json()),initTerrain()])
  const renderer=new T.WebGLRenderer({canvas:el('world'),antialias:true,powerPreference:'high-performance'})
  renderer.shadowMap.type=T.PCFShadowMap
+ renderer.toneMapping=T.ACESFilmicToneMapping
  loadTextures()
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.075,2000)
+ new HDRLoader().load(import.meta.env.BASE_URL+'textures/sky.hdr',map=>{
+  map.mapping=T.EquirectangularReflectionMapping
+  scene.environment=map
+ })
  scene.add(camera)
  const chunks=new ChunkManager(scene,city.chunks),sky=new Sky(scene),player=new Player(camera,renderer.domElement),life=new Life(scene)
  const reflection=new RiverReflection()
@@ -29,6 +35,7 @@ async function start(){
   const active=chunks.ready&&!ui.paused()
   player.update(dt,chunks.local,active)
   sky.update(active?dt:0,p,chunks.radius)
+  renderer.toneMappingExposure=sky.exposure
   if(active||changed)life.update(active?dt:0,chunks.local,p,sky.night)
   reflection.update(renderer,scene,camera,active?dt:0)
   renderer.render(scene,camera)

@@ -65,3 +65,5 @@ body.dark header,body.dark #bearing{color:white}
 @media(max-width:980px){#hint{display:none}#mini{width:195px}#map{height:118px}}
 @media(max-width:740px){#bearing{top:80px}header{font-size:17px;gap:5px}#guide{display:none}#mini{width:158px}#modes .active{font-size:0;padding:0 6px;gap:0}#coords{font-size:10px}}
 
+
+body.clean > :not(#world,dialog,#loading,script){visibility:hidden!important}

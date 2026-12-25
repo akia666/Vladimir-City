@@ -5,9 +5,9 @@ export class Sky{
  private ambient=new T.HemisphereLight(0xf1f6ff,0xced3d7,1.55)
  private fog=new T.Fog(0xdce9ed)
  private dome=new T.Mesh(new T.SphereGeometry(1600,32,16),new T.ShaderMaterial({
-  uniforms:{horizon:{value:this.fog.color},top:{value:new T.Color()}},
+  uniforms:{solar:{value:new T.Vector3()},time:{value:0},horizon:{value:this.fog.color},top:{value:new T.Color()}},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 v;uniform vec3 horizon,top;
+  fragmentShader:`varying vec3 v;uniform vec3 horizon,top,solar;uniform float time;
   float hashSky(vec2 p){return fract(sin(dot(mod(p,300.),vec2(13.45,72.91)))*347.53);}
   float cloudNoise(vec2 p){
    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -20,15 +20,25 @@ export class Sky{
    vec3 dir=normalize(v);
    dir.y=abs(dir.y);
    vec2 uv=dir.xz/max(.045,dir.y)*vec2(1.7,2.8);
+   uv+=time*vec2(.004,.002);
    float n=cloudNoise(uv)*.51+cloudNoise(uv*2.13)*.26+cloudNoise(uv*4.3)*.14+cloudNoise(uv*9.)*.09;
    float clouds=smoothstep(.49,.74,n)*smoothstep(.015,.18,dir.y);
    gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon*(.88+.23*n),clouds*.82);
+   float disk=max(0.,dot(normalize(v),solar));
+   gl_FragColor.rgb+=vec3(1.,.79,.49)*(pow(disk,64.)*.32+pow(disk,900.)*.65+smoothstep(.99993,.99999,disk)*5.)*(1.-clouds*.82)*smoothstep(-.07,.04,solar.y);
+   #include <tonemapping_fragment>
    #include <colorspace_fragment>
   }`,side:T.BackSide,depthWrite:false}))
  hour=15.75
  cycle=false
  night=false
- constructor(scene:T.Scene){
+ exposure=1
+ quality(q:number){
+  const s=this.sun.shadow,size=[1024,2048,3072,4096][q]
+  if(size!==s.mapSize.x){s.mapSize.set(size,size);s.map?.dispose();s.map=null}
+  s.normalBias=q>=2?.038:.065
+ }
+ constructor(private scene:T.Scene){
   this.dome.layers.enable(1);this.sun.layers.enable(1);this.ambient.layers.enable(1)
   scene.fog=this.fog;this.dome.renderOrder=-10
   scene.add(this.dome,this.sun,this.sun.target,this.ambient)
@@ -40,23 +50,31 @@ export class Sky{
  }
  update(dt:number,p:T.Vector3,r:number){
   if(this.cycle)this.hour=(this.hour+dt/30)%24
-  const angle=(this.hour-6)*Math.PI/12
-  const day=T.MathUtils.smoothstep(Math.sin(angle),-.16,.25)
+  // Equinox at 56.13° N, 40.398° E, UTC+3. Scene Z points south.
+  const latitude=56.13*Math.PI/180
+  const hourAngle=(this.hour-12-(45-40.398)/15)*Math.PI/12
+  const altitude=Math.cos(latitude)*Math.cos(hourAngle)
+  const solar=this.dome.material.uniforms.solar.value
+  solar.set(-Math.sin(hourAngle),altitude,Math.sin(latitude)*Math.cos(hourAngle))
+  this.dome.material.uniforms.time.value+=dt
+  const day=T.MathUtils.smoothstep(altitude,-.115,.135)
+  this.exposure=1.08-.27*day
+  this.scene.environmentIntensity=.018+.24*day
   nightFactor.value=1-day
   this.night=day<.55
-  this.sun.intensity=day*2.38
-  this.ambient.intensity=.46+day*.95
-  this.sun.color.set(0xffd0a0).lerp(new T.Color(0xfff1de),Math.max(0,Math.sin(angle)))
+  this.sun.intensity=day*3.1*T.MathUtils.smoothstep(altitude,-.04,.23)
+  this.ambient.intensity=.21+day*.99
+  this.sun.color.set(0xffd0a0).lerp(new T.Color(0xfff1de),Math.max(0,altitude*1.8))
   this.ambient.color.set(0x779ada).lerp(new T.Color(0xf1f6ff),day)
   this.fog.color.set(0x172b45).lerp(new T.Color(0xe5eff3),day)
   this.dome.material.uniforms.top.value.set(0x060d24).lerp(new T.Color(0x74abdb),day)
-  const sunset=Math.exp(-Math.pow((this.hour-18)/.68,2))
+  const sunset=Math.exp(-Math.pow(altitude/.098,2))
   this.fog.color.lerp(new T.Color(0xf6aa82),sunset*.66)
   this.dome.material.uniforms.top.value.lerp(new T.Color(0x536d9e),sunset*.8)
   this.dome.position.copy(p)
   this.fog.near=r*.19;this.fog.far=r
   this.sun.target.position.copy(p)
-  this.sun.position.set(p.x+145*Math.cos(angle),p.y+40+135*Math.max(0,Math.sin(angle)),p.z+94)
+  this.sun.position.copy(p).addScaledVector(solar,200)
  }
 }
 
