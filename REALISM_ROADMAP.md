@@ -10,3 +10,5 @@
 8. Validation. Adaptive resolution implemented. Local Chrome tests cover day, dusk and night at 1080p, movement, transitions and office access. Long-duration memory testing and mobile profiling remain pending.
 
 Outstanding graphics work includes WebGPU, compressed texture delivery, SSR, bloom, botanical impostors and broader photo coverage. All new mapped locations still need street-level audits.
+
+Street rendering. Raised sidewalk meshes, individual chamfered stones, joint shading and crossing slopes are implemented. Field measurements of sidewalk edges, accessibility ramps and address-specific paving patterns are pending.

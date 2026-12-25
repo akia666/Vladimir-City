@@ -1,3 +1,4 @@
+import {slabOffset} from './kerbs'
 import {drawStructure} from './structures'
 import type { Chunk, Point } from './types'
 import { Batch, at, dist, mix, triangulate } from './batch'
@@ -9,16 +10,23 @@ const axis=(p:Point,i:number)=>i===2?p[0]-p[1]:p[i]
 
 // Partition a convex polygon by exactly the same planes as the terrain mesh.
 // The resulting fan triangles cannot cut through a crest or bridge a valley.
-function drape(batch:Batch,p:Point[],offset:number,col:number,i=0):void{
+function drape(batch:Batch,p:Point[],offset:number|Chunk,col:number,i=0,grid=GRID):void{
   if (p.length<3)return
   if(i===3){
-    const verts=p.map(q=>at(q,height(...q)+offset))
+    if(typeof offset!=='number'&&grid===GRID&&offset.ramps?.length){
+      const x=Math.floor(p.reduce((a,b)=>a+b[0],0)/p.length/GRID)*GRID,z=Math.floor(p.reduce((a,b)=>a+b[1],0)/p.length/GRID)*GRID
+      if(offset.ramps.some(([u,v])=>u>=x-3&&u<=x+11&&v>=z-3&&v<=z+11)){
+        drape(batch,p,offset,col,0,.5)
+        return
+      }
+    }
+    const verts=p.map(q=>at(q,height(...q)+(typeof offset==='number'?offset:slabOffset(offset,...q))))
     for(let k=2;k<verts.length;k++)batch.tri(verts[0],verts[k-1],verts[k],col)
     return
   }
   let min=Infinity,max=-Infinity
   for(const a of p){const v=axis(a,i);min=Math.min(min,v);max=Math.max(max,v)}
-  for(let cut=(Math.floor(min/GRID)+1)*GRID;cut<max-1e-6;cut+=GRID){
+  for(let cut=(Math.floor(min/grid)+1)*grid;cut<max-1e-6;cut+=grid){
     const low:Point[]=[],high:Point[]=[]
     let a=p[p.length-1],u=axis(a,i)-cut
     for(const b of p){
@@ -31,10 +39,10 @@ function drape(batch:Batch,p:Point[],offset:number,col:number,i=0):void{
       if(v>=0)high.push(b)
       a=b;u=v
     }
-    drape(batch,low,offset,col,i+1)
+    drape(batch,low,offset,col,i+1,grid)
     p=high
   }
-  drape(batch,p,offset,col,i+1)
+  drape(batch,p,offset,col,i+1,grid)
 }
 
 export function land(batch:Batch,ix:number,iz:number,data:Chunk){
@@ -53,6 +61,24 @@ export function land(batch:Batch,ix:number,iz:number,data:Chunk){
 }
 
 export function roads(batch:Batch,data:Chunk,near:boolean){
+  batch.surface=2
+  for(const slab of data.walks??[]){
+    triangulate(slab.p,slab.holes,(a,b,c)=>drape(batch,[a,b,c],data,0xb7b1a6))
+    if(near)for(const ring of [slab.p,...slab.holes??[]]){
+      for(let j=0;j<ring.length;j++){
+        const a=ring[j],b=ring[(j+1)%ring.length],n=Math.ceil(dist(a,b)/1.5)
+        if((a[0]===b[0]&&a[0]%256===0)||(a[1]===b[1]&&a[1]%256===0))continue
+        const base=(p:Point)=>at(p,height(...p)+.025)
+        const top=(p:Point)=>at(p,height(...p)+slabOffset(data,...p)-.004)
+        batch.surface=6
+        for(let k=0;k<n;k++){
+          const l=mix(a,b,k/n),r=mix(a,b,(k+1)/n)
+          batch.quad(base(l),base(r),top(r),top(l),0x837e76)
+        }
+        batch.surface=2
+      }
+    }
+  }
   for(const road of data.roads){
     if(road.bridge||road.type==='steps'){drawStructure(batch,road,near);continue}
     const {p,w,type,oneway}=road
@@ -60,7 +86,7 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
     const rail=type==='rail'
     batch.surface=walk?2:1
     const main=/^(primary|secondary|trunk|tertiary|motorway)(_link)?$/.test(type)
-    const col=rail?0x8c877f:walk?0xe1dfd6:main?0x62676c:type==='service'?0x898c8b:0x74797c
+    const col=rail?0x8c877f:walk?0xb7b1a6:main?0x62676c:type==='service'?0x898c8b:0x74797c
     const level=rail?.15:walk?.13:main?.083:.065
     const r=Math.max(.35,w/2)
     for(let j=1;j<p.length;j++){
@@ -99,25 +125,6 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
             const a=pt(start,t*side),base=height(...a),top=contact(start,0)[1]+.26
             const v=(k:number)=>pt(start+.077*Math.cos(k*Math.PI/3),t*side+.077*Math.sin(k*Math.PI/3))
             for(let k=0;k<6;k++)batch.wall(v(k),v(k+1),base,top,0x646a69)
-          }
-        }
-        batch.surface=1
-      }
-      // Pave the gap between the carriageway and the mapped footway in the old centre.
-      const centre=Math.hypot(...a)<1600
-      if(centre&&main&&!type.endsWith('_link')){
-        batch.surface=2
-        for(const side of [-1,1]){
-          const inset=Math.min(1.6,len*.24)
-          strip(side*r,side*(r+2.2),.114,0xc0b8a8)
-          if(near){
-            const left=pt(inset,side*r),right=pt(len-inset,side*r)
-            const curb=(p:Point,h:number)=>at(p,height(...p)+h)
-            batch.quad(curb(left,level),curb(right,level),curb(right,.137),curb(left,.137),0x938e84)
-            strip(side*r,side*(r+.18),.137,0xe3ded3,inset,len-inset)
-            for(let s=inset;s<len-inset;s+=1.3){
-              strip(side*r,side*(r+.18),.141,0x948f88,s,s+.023)
-            }
           }
         }
         batch.surface=1

@@ -33,3 +33,31 @@ for(const id of ['asphalt_02','brick_pavement_03','brick_wall_02','concrete_wall
  }
 }
 download('sky.hdr','HDRIs/hdr/1k/overcast_soil_puresky_1k.hdr')
+
+async function material(id,kind,size){
+ const name=id+'_'+kind+'_'+size+'.jpg'
+ const file='public/textures/'+name
+ if(fs.existsSync(file))return
+ const url='https://dl.polyhaven.org/file/ph-assets/Textures/jpg/'+size+'/'+id+'/'+name
+ for(let attempt=0;;attempt++){
+  try{
+   const response=await fetch(url,{signal:AbortSignal.timeout(60000)})
+   if(!response.ok)throw Error(name+' '+response.status)
+   const image=Buffer.from(await response.arrayBuffer())
+   if(image.readUInt16BE()!==0xffd8||image.readUInt16BE(image.length-2)!==0xffd9)throw Error('Invalid JPEG '+name)
+   fs.writeFileSync(file+'.part',image)
+   fs.renameSync(file+'.part',file)
+   console.log(name,image.length)
+   return
+  }catch(error){
+   if(attempt===3)throw error
+   await new Promise(resolve=>setTimeout(resolve,1500*(attempt+1)))
+  }
+ }
+}
+for(const id of ['asphalt_02','concrete_pavement_02','concrete_wall_004','brick_wall_02','grey_plaster']){
+ const sizes=['2k']
+ if(id==='concrete_pavement_02')sizes.push('1k')
+ for(const size of sizes)await Promise.all((id==='grey_plaster'?['diff']:['diff','nor_gl','arm']).map(channel=>material(id,channel,size)))
+ if(id==='asphalt_02'||id==='concrete_pavement_02')await material(id,'diff','4k')
+}

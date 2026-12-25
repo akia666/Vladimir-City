@@ -1,3 +1,4 @@
+import {kerbStones,pavementAt} from './kerbs'
 import {byId,storefront} from './addresses'
 import {branch,leaves,meadow,animateGreenery} from './foliage'
 import {streetFurniture} from './street'
@@ -221,7 +222,7 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
   const points=data.trees.slice()
   let seed=((ix*137+iz)*39901)|0
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296
-  const clear=(x:number,z:number)=>!data.buildings.some(b=>inside(b.p,x,z))&&!data.roads.some(r=>r.p.some(([u,v],k)=>{
+  const clear=(x:number,z:number)=>!pavementAt(data,x,z)&&!data.buildings.some(b=>inside(b.p,x,z))&&!data.roads.some(r=>r.p.some(([u,v],k)=>{
         if(!k)return false
         const dx=r.p[k-1][0]-u,dz=r.p[k-1][1]-v
         const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
@@ -304,6 +305,12 @@ export function buildChunk(data:Chunk,ix:number,iz:number,near:boolean){
   land(ground,ix,iz,data)
   roads(ground,data,near)
   ground.attach(group,false)
+  if(near&&data.kerbs?.length){
+    const kerb=new Batch()
+    kerbStones(kerb,data)
+    kerb.attach(group,false)
+    group.children.at(-1)!.castShadow=true
+  }
   for(const bridge of crossings){
     if(bridge.cell!==ix+'_'+iz)continue
     const deck=new Batch()

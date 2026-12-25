@@ -26,8 +26,8 @@ export const water={
 }
 paving.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,water)
-  const vars='varying vec2 worldXZ; varying float surfaceKind;\n'
-  shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <uv_vertex>','worldXZ=position.xz;surfaceKind=finish;')
+  const vars='varying vec2 worldXZ; varying vec2 blockUV; varying float surfaceKind;\n'
+  shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <uv_vertex>','worldXZ=position.xz;blockUV=uv;surfaceKind=finish;')
   shader.fragmentShader=vars+`
     uniform sampler2D reflection;
     uniform vec2 viewport;
@@ -46,7 +46,9 @@ paving.onBeforeCompile=shader=>{
     vec2 sampleWidth=fwidth(worldXZ);
     float puddle=wet*smoothstep(.35,.76,noise2d(worldXZ*.64)+.11*noise2d(worldXZ*5.));
     float footprint=max(sampleWidth.x,sampleWidth.y);
-    if(surfaceKind>4.5){
+    if(surfaceKind>5.5){
+      diffuseColor.rgb*=.965+.07*noise2d(worldXZ*5.);
+    }else if(surfaceKind>4.5){
       diffuseColor.rgb*=.61+.39*smoothstep(.27,.59,noise2d(worldXZ*15.));
     }else if(surfaceKind>3.5){
       float patchiness=noise2d(worldXZ*.18)*.48+noise2d(worldXZ*.9)*.35+noise2d(worldXZ*3.2)*.17;
@@ -295,6 +297,12 @@ export class Batch {
   }
   quad(a:Vec,b:Vec,c:Vec,d:Vec,col:number){
     this.tri(a,b,c,col);this.tri(a,c,d,col)
+  }
+  stoneFace(a:Vec,b:Vec,c:Vec,d:Vec,col:number,u:number,v:number,t:number){
+    this.quad(a,b,c,d,col)
+    this.uv??=new Float32Array(this.pos.length*2/3)
+    const w=u+Math.min(.41,Math.hypot(a[0]-b[0],a[2]-b[2])*.34)
+    this.uv.set([u,v,w,v,w,t,u,v,w,t,u,t],this.count*2/3-12)
   }
   wall(a:Point,b:Point,low:number,high:number,col:number,bays=0,floors=0,base=low){
     this.quad(at(a,low),at(b,low),at(b,high),at(a,high),col)

@@ -88,6 +88,10 @@ def road(shape,tags,typ):
     lanes=number(tags.get('lanes'))
     width=number(tags.get('width')) or (lanes*3.25 if lanes else 4 if typ.endswith('_link') else widths[base])
     obj=dict(type=typ,w=min(40,width))
+    side=tags.get('sidewalk')
+    if side in ('no','both','left','right','yes','separate'):
+        if tags.get('oneway')=='-1':side={'left':'right','right':'left'}.get(side,side)
+        obj['sidewalk']=side
     if name:obj['name']=name
     if tags.get('oneway') in ('-1','yes','true','1') or tags.get('junction')=='roundabout':obj['oneway']=True
     if tags.get('trolley_wire') in ('yes','forward'):
@@ -221,6 +225,8 @@ for obj in areas().with_filter(osm.filter.KeyFilter('building','highway','railwa
         errors+=1
         if errors<5: print(obj.id,e,flush=True)
 bridge_profiles()
+from sidewalks import build_sidewalks
+build_sidewalks(chunks)
 print('Output tiles',len(chunks),'errors',errors,flush=True)
 print('Metadata',{k:sum(k in b for c in chunks.values() for b in c['buildings']) for k in ['material','colour','roofColour','year']})
 print('Bridges',len(bridges),'steps',sum(r['type']=='steps' for c in chunks.values() for r in c['roads']),flush=True)
@@ -253,7 +259,7 @@ for name,segments in sorted(streets.items()):
     _,x,z=max(seg for seg in segments if math.hypot(*seg[1:])<nearest+1800)
     names.append(dict(name=name,x=round(x,2),z=round(z,2)))
 save(out/'index.json',dict(chunks=sorted(map(key,chunks)),streets=names,lines=lines,boundary=[poly(p) for p in polygons(city.simplify(2))]))
-print('Street names',len(names),'lines',len(lines),{k:sum(len(c[k]) for c in chunks.values()) for k in next(iter(chunks.values()))})
+print('Street names',len(names),'lines',len(lines),{k:sum(len(c.get(k,[])) for c in chunks.values()) for k in next(iter(chunks.values()))})
 
 
 

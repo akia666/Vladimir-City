@@ -20,3 +20,5 @@ Precipitation is a camera-local particle effect with no roof occlusion outside t
 Wire joints and poles are approximate. There is no electrical network simulation. Distant crowns face the camera. The four graphics profiles are differentiated by render scale and shadow resolution.
 
 The bus represents a simulated local trip near a mapped stop, with no passenger boarding, timetable, guaranteed repeat frequency or ride mode. Direction and lane selection are approximate. Signal timings and yielding are heuristic and collisions can still occur. Up to 18 nearby pedestrians use skinned geometry, with cheaper articulated shapes beyond 18 m. Vehicle plates are synthetic and may repeat.
+
+Walk widths are estimates (1.68–5.65 m). Stone tops are typically 15 cm above main roads. Heights and textures vary from reality. Only nearby tiles show individual stones. Bridges retain separate geometry. Some footpath joins, entrances, acute corners and grade-separated roads may have steps or overlap. Crossing slopes require mapped points. High resolution maps take time to load on slow connections.

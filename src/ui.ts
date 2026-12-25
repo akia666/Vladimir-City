@@ -1,3 +1,4 @@
+import {textureQuality} from './textures'
 import {addresses,sites} from './addresses'
 import type {WebGLRenderer,PerspectiveCamera} from 'three'
 import {Vector3} from 'three'
@@ -112,6 +113,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
   const q=quality.selectedIndex
   renderer.setPixelRatio(Math.min(devicePixelRatio,[.75,1,1.6,2][q])*scale)
   renderer.setSize(innerWidth,innerHeight,false)
+  textureQuality(q)
   sky.quality(q)
   renderer.shadowMap.enabled=q>0
   cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()

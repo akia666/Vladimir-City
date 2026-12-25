@@ -1,3 +1,4 @@
+import {pavementAt} from './kerbs'
 import {branding} from './branding'
 import {byId} from './addresses'
 import * as T from 'three'
@@ -77,7 +78,7 @@ export function addSigns(group:T.Group,chunk:Chunk){
     const u=(i+a)/3-1,v=(j+b)/4
     const t=u*(width/2+1.35+v)
     const px=x+dx*t-dz*4.8*v,pz=z+dz*t+dx*4.8*v
-    light.push(px,ground(px,pz)+.17,pz)
+    light.push(px,ground(px,pz)+Math.max(.17,pavementAt(chunk,px,pz)+.016),pz)
     lightUV.push(u,v)
    }
    const dist=(panel:typeof sign)=>(panel.x-nearest[0])**2+(panel.z-nearest[1])**2

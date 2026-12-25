@@ -1,3 +1,4 @@
+import {pavementAt} from './kerbs'
 import {Spray} from './spray'
 import {water} from './batch'
 import {Citizens} from './citizens'
@@ -283,7 +284,11 @@ export class Life {
   private elevation(l:Lane,x:number,z:number){
     // Sample only the current route. Traffic on the lower road should never
     // follow a bridge with an unrelated XY crossing.
-    if(!l.raised)return height(x,z)+(l.walk?0.13:.07)
+    if(!l.raised){
+      let h=l.walk?.13:.07
+      if(l.walk)for(const chunk of this.seen)h=Math.max(h,pavementAt(chunk,x,z))
+      return height(x,z)+h
+    }
     const d=THREE.MathUtils.clamp((x-l.a[0])*l.dx+(z-l.a[1])*l.dz,0,l.length)
     return surfaceHeight(this.seen,l.a[0]+l.dx*d,l.a[1]+l.dz*d)
   }

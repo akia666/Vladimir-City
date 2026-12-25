@@ -1,3 +1,4 @@
+import {pavementAt} from './kerbs'
 import {special,bridgeLevel,crossings} from './crossings'
 import type {Road,Chunk,Point} from './types'
 import {Batch,dist} from './batch'
@@ -50,6 +51,7 @@ export function surfaceHeight(chunks:Chunk[],x:number,z:number,feet=Infinity){
   if(y<=feet+.65)top=Math.max(top,y)
  }
  for(const c of chunks){
+  if(c.walks)top=Math.max(top,height(x,z)+pavementAt(c,x,z))
   let list=nearby.get(c)
   if(!list){list=c.roads.filter(r=>(r.bridge&&!special(r))||r.type==='steps');nearby.set(c,list)}
   for(const r of list)for(const s of spans(r)){

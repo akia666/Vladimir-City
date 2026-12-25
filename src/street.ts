@@ -1,3 +1,4 @@
+import {pavementAt} from './kerbs'
 import type {Chunk,Point} from './types'
 import {Batch,at} from './batch'
 import {height} from './terrain'
@@ -25,7 +26,7 @@ export function streetFurniture(m:Batch,data:Chunk){
  const metal=0x303d42,wood=0x965837
  for(const [kind,x,z] of data.fixtures??[]){
   const {distance,dx,dz,width}=direction(data,x,z,kind==='bench'||kind==='waste_basket')
-  const h=height(x,z)+.1
+  const h=height(x,z)+Math.max(.1,pavementAt(data,x,z))
   const pt=(s:number,t:number):Point=>[x+s*dx-t*dz,z+s*dz+t*dx]
   function box(s:number,t:number,w:number,d:number,lo:number,hi:number,color:number){
    const a=pt(s-w/2,t-d/2),b=pt(s-w/2,t+d/2),c=pt(s+w/2,t+d/2),e=pt(s+w/2,t-d/2)
