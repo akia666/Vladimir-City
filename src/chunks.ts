@@ -1,3 +1,4 @@
+import {addSigns} from './signs'
 import type {Scene,Group,Vector3} from 'three'
 import {unpack} from './transfer'
 import {disposeChunk} from './geometry'
@@ -28,6 +29,7 @@ export class ChunkManager{
    if(!cell)return
    if(cell.group){this.scene.remove(cell.group);disposeChunk(cell.group)}
    cell.group=unpack(parts);cell.detail=near;cell.data=data
+   if(near)addSigns(cell.group,data)
    this.scene.add(cell.group)
    this.dirty=true
   }

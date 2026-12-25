@@ -1,0 +1,34 @@
+import * as T from 'three'
+
+function card(x:number,y:number,w:number,h:number){
+ const plane=new T.PlaneGeometry()
+ const uv=plane.attributes.uv
+ for(let i=0;i<uv.count;i++)uv.setXY(i,x+w*uv.getX(i),y+h*uv.getY(i))
+ return plane
+}
+export const branch=card(.25,.518,.745,.48),tuft=card(.15,.005,.38,.245)
+const cutout={side:T.DoubleSide,alphaTest:.36}
+export const leaves=new T.MeshLambertMaterial({...cutout,color:0xeafabe})
+export const blades=new T.MeshLambertMaterial({...cutout,color:0xf0ffdc})
+
+blades.onBeforeCompile=shader=>{
+ shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+  diffuseColor.a*=1.-smoothstep(12.,36.,length(vViewPosition));
+  #include <alphatest_fragment>
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.26,.34,.105),.45);
+ `)
+}
+
+export function meadow(group:T.Group,spots:number[][]){
+ if(!spots.length)return
+ const grass=new T.InstancedMesh(tuft,blades,spots.length*2),m=new T.Matrix4()
+ spots.forEach(([x,y,z],i)=>{
+  const angle=x*1.72+z*2.15,h=.34+.14*Math.sin(angle)
+  for(let j=0;j<2;j++){
+   m.makeRotationY(angle+j*Math.PI/2).scale(new T.Vector3(h*1.6,h,1))
+   grass.setMatrixAt(i*2+j,m.setPosition(x,y+h*.5,z))
+  }
+ })
+ grass.receiveShadow=true
+ group.add(grass)
+}

@@ -8,3 +8,4 @@
 6. Recorded the hardware and browser measurements in PERFORMANCE.md and unresolved fidelity limitations in KNOWN_ISSUES.md.
 7. Added Poly Haven textures, OSM facade tags, raised bridges and walkable stairways. Added bridge and stair destinations to the map. Earlier benchmarks predate these changes.
 8. Added custom Klyazma, Streletsky and Mira crossing meshes, local underpass grading, river reflections, cloud cover, layered trees, versioned data requests and direct view links. Use node scripts/bridges.mjs with APP_URL to test.
+9. Added central storefronts, local shop categories, mapped street fixtures, pavement, cycling controls and day/evening views. Added instanced foliage cutouts in near cells. Tested in Chrome on Ryzen 5 7500F and RTX 4060. Run scripts/centre.mjs and scripts/bridges.mjs against the production preview.

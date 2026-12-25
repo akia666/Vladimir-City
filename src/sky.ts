@@ -50,6 +50,9 @@ export class Sky{
   this.ambient.color.set(0x779ada).lerp(new T.Color(0xf1f6ff),day)
   this.fog.color.set(0x172b45).lerp(new T.Color(0xe5eff3),day)
   this.dome.material.uniforms.top.value.set(0x060d24).lerp(new T.Color(0x74abdb),day)
+  const sunset=Math.exp(-Math.pow((this.hour-18)/.68,2))
+  this.fog.color.lerp(new T.Color(0xf6aa82),sunset*.66)
+  this.dome.material.uniforms.top.value.lerp(new T.Color(0x536d9e),sunset*.8)
   this.dome.position.copy(p)
   this.fog.near=r*.19;this.fog.far=r
   this.sun.target.position.copy(p)

@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+import {Bicycle} from './bicycle'
 import {height} from './terrain'
 import {surfaceHeight,resolveRailings} from './structures'
 import type {Chunk} from './types'
@@ -99,54 +99,6 @@ function roof(box:Footprint){
   return box.top
 }
 
-function bicycle(){
-  const group=new THREE.Group()
-  const frame=new THREE.MeshStandardMaterial({color:0x54716d,metalness:.45})
-  const rubber=new THREE.MeshStandardMaterial({color:0x2a2a2a})
-  const chrome=new THREE.MeshStandardMaterial({color:0xc2c3bd,metalness:.58})
-  const cylinder=new THREE.CylinderGeometry(1,1,1,12)
-  const up=new THREE.Vector3(0,1,0)
-  type XYZ=[number,number,number]
-  function bar(a:XYZ,b:XYZ,r:number,mat=frame){
-    const rod=new THREE.Mesh(cylinder,mat)
-    const dir=new THREE.Vector3(...b).sub(new THREE.Vector3(...a))
-    rod.position.set(...a).addScaledVector(dir,.5)
-    rod.scale.set(r,dir.length(),r)
-    rod.quaternion.setFromUnitVectors(up,dir.normalize())
-    group.add(rod)
-  }
-  const hub:XYZ=[0,.35,-.65]
-  for(const z of [-.65,.43]){
-    const tire=new THREE.Mesh(new THREE.TorusGeometry(.325,.025,10,42),rubber)
-    tire.rotation.y=Math.PI/2
-    tire.position.set(0,.35,z)
-    group.add(tire)
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8
-      bar([0,.35,z],[0,.35+.32*Math.sin(a),z+.32*Math.cos(a)],.002,chrome)
-    }
-  }
-  bar(hub,[0,1.08,-.49],.022)
-  bar([0,.83,-.55],[0,.77,.1],.023)
-  bar([0,.78,-.56],[0,.33,0],.024)
-  bar([0,1.08,-.49],[0,1.12,-.62],.018,chrome)
-  for(const s of [-1,1]){
-    bar([0,1.12,-.62],[.205*s,1.14,-.59],.015,chrome)
-    bar([.20*s,1.14,-.59],[.34*s,1.14,-.557],.022,rubber)
-    bar([.2*s,1.14,-.59],[.30*s,1.115,-.64],.009,chrome)
-  }
-  const parts=group.children.slice() as THREE.Mesh[]
-  group.clear()
-  for(const material of [frame,rubber,chrome]){
-    const pieces=parts.filter(p=>p.material===material).map(p=>{
-      p.updateMatrix()
-      return p.geometry.clone().applyMatrix4(p.matrix)
-    })
-    group.add(new THREE.Mesh(mergeGeometries(pieces),material))
-  }
-  return group
-}
-
 export class Player {
   sensitivity=1
   mode:Mode='walk'
@@ -159,13 +111,13 @@ export class Player {
   private spawnAltitude?:number
   private stepCorrection=0
   private camera:THREE.PerspectiveCamera
-  private cycle?:THREE.Group
+  private cycle?:Bicycle
   constructor(camera:THREE.PerspectiveCamera,canvas:HTMLCanvasElement){
     this.camera=camera
     camera.rotation.order='YXZ'
     window.addEventListener('keydown',e=>{
       if(!this.active||e.target instanceof HTMLInputElement||e.target instanceof HTMLTextAreaElement)return
-      if(!['KeyW','KeyS','KeyA','KeyD','KeyC','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'].includes(e.code))return
+      if(!['KeyW','KeyS','KeyA','KeyD','KeyC','KeyR','ShiftLeft','ShiftRight','Space','ControlLeft','ControlRight'].includes(e.code))return
       e.preventDefault()
       if(e.code==='Space'&&!e.repeat)this.jump=true
       this.keys.add(e.code)
@@ -186,8 +138,9 @@ export class Player {
   setMode(mode:Mode){
     if(mode==='bike')this.camera.rotation.x=-.13
     this.mode=mode
+    this.cycle?.reset()
     if(mode==='bike'&&!this.cycle){
-      this.cycle=bicycle()
+      this.cycle=new Bicycle()
       this.camera.add(this.cycle)
     }
     if(this.cycle)this.cycle.visible=mode==='bike'
@@ -201,7 +154,7 @@ export class Player {
     this.stepCorrection=0
     this.foot=height(x,z)+.1+this.spawnAltitude
     this.camera.position.set(x,this.foot+this.eye,z)
-    this.camera.rotation.set(pitch,yaw,0,'YXZ')
+    this.camera.rotation.set(this.mode==='bike'?-.13:pitch,yaw,0,'YXZ')
   }
   update(dt:number,chunks:Chunk[],active:boolean){
     if(!active && this.active)this.stop()
@@ -215,6 +168,7 @@ export class Player {
       this.foot=surfaceHeight(chunks,p.x,p.z)+this.spawnAltitude
       this.spawnAltitude=undefined
     }
+    const x0=p.x,z0=p.z
     const down=(key:string)=>Number(this.keys.has(key))
     const fast=down('ShiftLeft')||down('ShiftRight'),ctrl=down('KeyC')||down('ControlLeft')||down('ControlRight')
     const fly=this.mode==='fly',bike=this.mode==='bike'
@@ -269,7 +223,7 @@ export class Player {
           if(this.foot>=roof(b)-.02){
             const probe={x:p.x,z:p.z}
             if(separate(probe,.29,b))ground=Math.max(ground,roof(b))
-          }else if(separate(p,.31,b)){
+          }else if(separate(p,b.arch?.31:bike?.84:.43,b)){
             if(Math.hypot(p.x-cx,p.z-cz)>5){cx=p.x;cz=p.z;close=nearby(chunks,cx,cz,7)}
             hit=true
           }
@@ -302,12 +256,8 @@ export class Player {
       const front=surfaceHeight(chunks,p.x+.65*dx,p.z+.65*dz,this.foot)
       const rear=surfaceHeight(chunks,p.x-.43*dx,p.z-.43*dz,this.foot)
       const tilt=Math.abs(front-rear)<.6?Math.atan2(front-rear,1.08):0
-      this.cycle.rotation.x=-this.camera.rotation.x
-      this.cycle.position.set(0,-this.eye-this.stepCorrection,0).applyQuaternion(this.cycle.quaternion)
-      this.cycle.rotation.x+=tilt
+      const actual=Math.min(speed,Math.hypot(p.x-x0,p.z-z0)/dt)
+      p.y+=this.cycle.ride(dt,this.camera.rotation.x,this.eye+this.stepCorrection,actual,steer,tilt,!!down('KeyR')&&!!down('KeyW'))
     }
   }
 }
-
-
-

@@ -3,7 +3,7 @@ import {Vector3} from 'three'
 import type {Player} from './player'
 import type {Sky} from './sky'
 import type {ChunkManager} from './chunks'
-import {Atlas,gate,el,bridgeView,whiteView,sights} from './map'
+import {Atlas,gate,centre,el,bridgeView,whiteView,sights} from './map'
 import type {Place,City} from './types'
 import {height} from './terrain'
 const paths:Record<string,string>={
@@ -30,6 +30,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
   let yaw=-1.42,pitch=.225
   if(place.name==='Мост через Клязьму'){yaw=.58;pitch=-.1}
   else if(place.name==='Лестница у Георгиевской'){yaw=.515;pitch=-.14}
+  else if(place===centre){yaw=-1.209;pitch=.07}
   else if(place===gate)yaw=-1.54
   else if(place.name==='Успенский собор'){yaw=-2.104;pitch=.32}
   else if(place.name==='Дмитриевский собор'){yaw=-1.146;pitch=.23}
@@ -45,6 +46,11 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
    altitude=river?4:2.5
   }else if(place.name.startsWith('Стрелецкий'))yaw=.19
   else if(place.name.startsWith('Мост у'))yaw=-.6
+  if(place===centre&&locationKey==='evening'){
+   player.teleport(91,306,-1.53,.1,altitude)
+   el('loading').hidden=false
+   return
+  }
   player.teleport(place.x,place.z,yaw,pitch,altitude)
   el('loading').hidden=false
  }
@@ -67,7 +73,8 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  buttons.forEach(b=>b.onclick=()=>mode(b.dataset.mode as Player['mode']))
  mode('walk')
  const locationKey=new URLSearchParams(location.search).get('place')
- const destinations:Record<string,Place>={mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
+ if(locationKey==='evening')sky.hour=18.15
+ const destinations:Record<string,Place>={centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
  jump(locationKey&&Object.hasOwn(destinations,locationKey)?destinations[locationKey]:gate)
  el('mini').onclick=el('openMap').onclick=showMap
  el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()

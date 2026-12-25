@@ -1,3 +1,5 @@
+import {branch,leaves,meadow} from './foliage'
+import {streetFurniture} from './street'
 import {crossings,buildCrossing} from './crossings'
 import * as T from 'three'
 import { Batch, at, triangulate, dist, mix } from './batch'
@@ -5,6 +7,7 @@ import type { Chunk, Building, Point } from './types'
 import {height} from './terrain'
 import {land, roads} from './surfaces'
 import {landmark} from './landmarks'
+import {frontage,addShops} from './storefronts'
 
 const plaster=[0xebdec8,0xd3c8b7,0xf0efdc,0xdfc79e,0xb5c7bf,0xe5bd9e,0xe1dccd]
 const slate=[0x677777,0x79918d,0x91786e,0x82594d,0x566879]
@@ -68,8 +71,9 @@ function structure(m:Batch,b:Metadata,near:boolean){
   const finish=/brick|masonry/.test(material)?2:/concrete|panel/.test(material)?3:/wood|timber|log/.test(material)?4:1
   const colour=finish===2?[0xb27659,0xcdab83,0xcebba8,0xa46149][hash%4]:finish===3?[0xb8b7ad,0xd3cfc1,0xc5c3b9][hash%3]:finish===4?[0x967965,0xa79c75,0x71928c][hash%3]:sparse?0xb4b3ad:plaster[hash%plaster.length]
   const col=pigment(b.colour,colour)
+  const shop=frontage(b)
   const pitch=b.roof??(house?'gabled':historic?'hipped':'flat')
-  const hip=/^(hipped|pyramidal|gabled|half-hipped|tent)$/.test(pitch)&&p.length===4&&!holes?.length
+  const hip=(!shop||b.h>5.6)&&/^(hipped|pyramidal|gabled|half-hipped|tent)$/.test(pitch)&&p.length===4&&!holes?.length
   const ridge=hip?Math.min(b.h*.25,Math.min(dist(p[0],p[1]),dist(p[0],p[3]))*.28,4):0
   const wallTop=top-ridge
   const roof=pigment(b.roofColour,hip?slate[hash%slate.length]:[0x858985,0x969484,0x93938f][hash%3])
@@ -80,10 +84,12 @@ function structure(m:Batch,b:Metadata,near:boolean){
     for(let i=0;i<ring.length;i++){
       const a=ring[i],c=ring[(i+1)%ring.length],len=dist(a,c)
       const bays=!sparse&&len>2.65&&b.h>2.7?Math.max(1,Math.round(len/(historic?2.9:house?3:3.35))):0
-      m.surface=near?style*8+finish:0
+      const front=shop&&shop.index===i&&ring===p
+      m.surface=near?(front?32:style*8)+finish:0
       m.wall(a,c,low-.8,wallTop,col,bays,floors,base)
       m.surface=0
-      if(near&&bays>1&&ring===p)details(m,a,c,bays,floors,base,wallTop,apartment&&!historic,sign,i===longest)
+      if(near&&front)addShops(m,shop,wallTop)
+      else if(near&&bays>1&&ring===p)details(m,a,c,bays,floors,base,wallTop,apartment&&!historic,sign,!shop&&i===longest)
       if(near&&len>1.5){
         const dx=(c[1]-a[1])*.11/len,dz=(a[0]-c[0])*.11/len
         const l:Point=[a[0]+dx,a[1]+dz],r:Point=[c[0]+dx,c[1]+dz]
@@ -93,7 +99,7 @@ function structure(m:Batch,b:Metadata,near:boolean){
         m.quad(at(l,wallTop+.028),at(r,wallTop+.028),at(v,wallTop+.028),at(u,wallTop+.028),0xaba9a4)
         if(historic){
           const out=sign>0?[l,r]:[u,v]
-          for(let f=1;f<floors;f++){
+          for(let f=front?2:1;f<floors;f++){
             const y=base+(wallTop-base)*f/floors
             m.wall(out[0],out[1],y-.105,y+.095,0xf5ebd7)
             m.quad(at(out[0],y+.095),at(out[1],y+.095),at(c,y+.095),at(a,y+.095),0xc3bbaa)
@@ -120,7 +126,7 @@ function structure(m:Batch,b:Metadata,near:boolean){
 export const bark=new T.CylinderGeometry(.48,1,1,5,1,true)
 export const leaf=new T.IcosahedronGeometry(1,0)
 export const canopy=new T.MeshLambertMaterial()
-export const trunk=new T.MeshLambertMaterial({color:0x73604e})
+export const trunk=new T.MeshLambertMaterial({color:0xb7a692})
 const green=[0x79954d,0x63814b,0x627d41,0x93a95a,0x638558,0x809953]
 // Stable world-space leaf clusters soften the outlines without alpha sorting.
 canopy.onBeforeCompile=shader=>{
@@ -157,7 +163,7 @@ canopy.onBeforeCompile=shader=>{
   `)
 }
 trunk.onBeforeCompile=shader=>{
-  shader.vertexShader='varying vec2 barkUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','barkUV=uv;')
+  shader.vertexShader='varying vec2 barkUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbarkUV=uv;')
   shader.fragmentShader='varying vec2 barkUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     float grain=sin(barkUV.x*100.+sin(barkUV.y*24.+barkUV.x*13.)*.9);
@@ -176,22 +182,36 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
   const points=data.trees.slice()
   let seed=((ix*137+iz)*39901)|0
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)|0)>>>0)/4294967296
+  const clear=(x:number,z:number)=>!data.buildings.some(b=>inside(b.p,x,z))&&!data.roads.some(r=>r.p.some(([u,v],k)=>{
+        if(!k)return false
+        const dx=r.p[k-1][0]-u,dz=r.p[k-1][1]-v
+        const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
+        return (u+dx*t-x)**2+(v+dz*t-z)**2<(r.w*.5+1.6)**2
+      }))
   const areas=data.areas.filter(a=>a.type==='forest'||a.type==='park')
   for(const {p,holes,type} of areas){
     const step=type==='park'?14:8
     for(let i=0;i<256;i+=step)for(let j=0;j<256;j+=step){
       const x=ix*256+i+rand()*step,z=iz*256+j+rand()*step
-      if(!inside(p,x,z)||holes?.some(r=>inside(r,x,z))||data.buildings.some(b=>inside(b.p,x,z)))continue
-      if(data.roads.some(r=>r.p.some(([u,v],k)=>{
-        if(!k)return false
-        const dx=r.p[k-1][0]-u,dz=r.p[k-1][1]-v
-        const t=Math.max(0,Math.min(1,((x-u)*dx+(z-v)*dz)/(dx*dx+dz*dz||1)))
-        return (u+dx*t-x)**2+(v+dz*t-z)**2<(r.w*.5+1.6)**2
-      })))continue
+      if(!inside(p,x,z)||holes?.some(r=>inside(r,x,z))||!clear(x,z))continue
       points.push([x,z])
     }
   }
+  if(near){
+    const greenSpace=data.areas.filter(a=>['grass','park','forest'].includes(a.type))
+    const spots:number[][]=[]
+    const saved=seed
+    if(greenSpace.length)for(let i=0;i<256;i+=6)for(let j=0;j<256;j+=6){
+      const x=ix*256+i+rand()*4,z=iz*256+j+rand()*4
+      if(greenSpace.some(a=>inside(a.p,x,z)&&!a.holes?.some(r=>inside(r,x,z)))&&clear(x,z))
+        spots.push([x,height(x,z)+.045,z])
+    }
+    meadow(group,spots)
+    seed=saved
+  }
   if(!points.length)return
+  const foliage=near?new T.InstancedMesh(branch,leaves,points.length*12):null
+  const tilt=new T.Euler()
   const lobes=near?5:1
   const crowns=new T.InstancedMesh(leaf,canopy,points.length*(lobes+1))
   const trunks=new T.InstancedMesh(bark,trunk,points.length*(near?6:1))
@@ -215,6 +235,12 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
     const y=height(x,z),h=5.5+rand()*6,r=h*(.238+rand()*.108)
     color.setHex(green[Math.floor(rand()*green.length)])
     const phase=x*3.13+z*2.7+i,leanX=.032*h*Math.cos(phase),leanZ=.032*h*Math.sin(phase)
+    if(foliage)for(let j=0;j<12;j++){
+      const a=phase+j*2.4,t=j/11,spread=r*(.86-.43*t*t)
+      center.set(x+leanX+spread*Math.cos(a),y+h*(.48+.48*t),z+leanZ+spread*Math.sin(a))
+      rot.setFromEuler(tilt.set(.42*Math.cos(a*3),Math.PI/2-a,.72*Math.sin(a),'YXZ'))
+      foliage.setMatrixAt(i*12+j,mat.compose(center,rot,scale.set(r*1.35,r*.88,1)))
+    }
     limb(x,y-.22,z,leanX,h*.72,leanZ,h*.027)
     crown(x+leanX,y+h*.75,z+leanZ,r*(near?.78:1),h*.319,phase,1.14)
     for(let j=0;j<lobes;j++){
@@ -227,6 +253,7 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
   })
   crowns.castShadow=near;crowns.receiveShadow=true
   trunks.castShadow=near;trunks.receiveShadow=near
+  if(foliage){foliage.receiveShadow=true;group.add(foliage)}
   group.add(crowns,trunks)
 }
 
@@ -244,6 +271,7 @@ export function buildChunk(data:Chunk,ix:number,iz:number,near:boolean){
     group.children.at(-1)!.castShadow=true
   }
   for(const b of data.buildings)structure(walls,b,near)
+  if(near)streetFurniture(walls,data)
   walls.attach(group,near)
   vegetation(group,data,ix,iz,near)
   return group

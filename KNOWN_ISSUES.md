@@ -8,3 +8,5 @@
 - Требуются клавиатура и мышь. Тесты охватывают выбранные районы и короткие маршруты. Длительные игровые сеансы, все 5 595 ячеек в графическом режиме, другие браузеры и драйверы не проверялись.
 
 Отражения рассчитываются вблизи моста через Клязьму с приближённой плоскостью воды. Арки и опоры моделируются визуально. Боковые точки обзора открываются в режиме полёта.
+
+Shop fronts, interiors, sign positions and lighting are illustrative. Grass and leaf cards are decorative samples, with no species survey or exact plant placement. Detail changes at chunk boundaries. Cyclists can raise the front wheel visually without a separate balance simulation.

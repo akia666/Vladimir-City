@@ -68,13 +68,7 @@ paving.onBeforeCompile=shader=>{
       float fine=(grain(floor(worldXZ*90.))-.5)*(1.-smoothstep(.012,.065,footprint));
       float graininess=surfaceKind<1.5?.24:.09;
       float tone=1.+coarse*graininess*.45+fine*graininess;
-      if(surfaceKind>1.5){
-        vec2 uv=worldXZ/vec2(.65,.46);
-        uv.x+=.5*mod(floor(uv.y),2.);
-        vec2 aa=sampleWidth/vec2(.65,.46);
-        vec2 lines=smoothstep(vec2(.49)-aa*.5,vec2(.5)+aa*.5,abs(fract(uv)-.5));
-        tone+=(grain(floor(uv))-.5)*.064-.21*max(lines.x,lines.y);
-      }
+
       diffuseColor.rgb*=mix(tone,1.,smoothstep(.07,.3,footprint));
     }
   `)
@@ -127,8 +121,51 @@ facades.onBeforeCompile=shader=>{
     diffuseColor.rgb*=1.+rough*detail;
   }
   if (bay.x >= 0.0) {
+    if(abs(kind-41.)<.1||abs(kind-43.)<.1){
+      // Interior mapping. The observer ray meets merchandise and shelves
+      // on two recessed planes. Street reflections brighten at glancing angles.
+      vec3 ray=normalize(wp-cameraPosition);
+      float incidence=abs(dot(faceN,ray));
+      vec2 view=vec2(dot(ray.xz,vec2(faceN.z,-faceN.x)),ray.y)/max(incidence,.32);
+      vec2 back=vec2(wallUV.x,bay.y*2.3)+view*1.35;
+      vec2 rack=vec2(wallUV.x,bay.y*2.3)+view*.62;
+      vec2 shelf=vec2(back.x*4.9,back.y*2.38);
+      vec2 local=fract(shelf);
+      float rand=grain(floor(shelf));
+      float goods=step(.16,local.x)*step(local.y,.3+.55*rand)*step(.04,local.y);
+      vec3 tint=mix(vec3(.30,.14,.05),vec3(.8,.65,.41),rand);
+      if(rand<.2)tint=vec3(.14,.28,.29);
+      if(rand>.75)tint=vec3(.47,.135,.087);
+      vec3 room=mix(vec3(.12,.073,.043),tint,goods*.8);
+      room*=1.-.7*step(.91,local.y);
+      room*=.6+.4*smoothstep(-.2,.36,rack.y);
+      if(back.y>1.82)room=vec3(.47,.37,.26);
+      float bulb=1.-smoothstep(.024,.135,length(vec2(fract(back.x*.57)-.5,(back.y-2.03)*2.)));
+      if(kind>42.5){
+        float slat=fract(back.x*4.);
+        room=mix(vec3(.19,.084,.037),vec3(.52,.295,.13),smoothstep(.08,.38,slat));
+        room*=.65+.35*smoothstep(0.,2.,back.y);
+        float pendant=abs(fract(back.x*.58)-.5);
+        if(back.y>1.61&&pendant<.009)room*=.12;
+        if(back.y>1.5&&back.y<1.72&&pendant<.14-(back.y-1.5)*.49)room=vec3(.055,.032,.014);
+        bulb=1.-smoothstep(.04,.152,length(vec2(pendant,(back.y-1.48)*1.6)));
+        float table=abs(fract(rack.x*.58)-.5);
+        if((rack.y<.56&&rack.y>.497&&table<.31)||(rack.y<.5&&table<.035))room*=.14;
+        if(abs(table-.34)<.046&&rack.y<.74)room*=.23;
+      }
+      if(rack.y<.34+.16*grain(floor(rack*vec2(4.,0.))))room*=.35;
+      float glare=.12+.76*pow(1.-incidence,2.);
+      float cloud=.37+.5*smoothstep(-.14,.29,ray.y)+.08*sin(wallUV.x*2.2);
+      vec3 reflection=vec3(.26,.41,.53)*cloud;
+      diffuseColor.rgb=mix(room*.53,reflection,glare);
+      totalEmissiveRadiance+=(room*vec3(1.,.75,.48)*(.27+nightFactor*1.48)+bulb*vec3(1.,.74,.44))*(1.-glare);
+    }else if(abs(kind-42.)<.1){
+      vec2 p=(bay-vec2(.34,.5))*vec2(1.63,1.);
+      float grille=smoothstep(.04,.1,abs(sin(length(p)*143.)));
+      diffuseColor.rgb*=length(p)<.393?.18+.28*grille:(bay.x>.73&&bay.x<.94&&bay.y>.22&&bay.y<.85?.77+.23*sin(bay.y*114.):1.);
+    }else if(style<3.5||bay.y>=1.){
     vec2 pos = fract(bay);
-    bool historic=abs(style-1.)<.1;
+    bool historic=abs(style-1.)<.1||abs(style-4.)<.1;
     bool office=abs(style-2.)<.1;
     bool house=abs(style-3.)<.1;
     vec2 size=historic?vec2(.196,.28):office?vec2(.394,.32):house?vec2(.215,.225):vec2(.26,.235);
@@ -153,6 +190,7 @@ facades.onBeforeCompile=shader=>{
     diffuseColor.rgb=mix(diffuseColor.rgb,trim,frame.x*frame.y);
     diffuseColor.rgb=mix(diffuseColor.rgb,interior,pane.x*pane.y);
     if(bay.y<0.18) diffuseColor.rgb*=.42+.26*smoothstep(-.04,.18,bay.y);
+    }
   }
   `)
 }

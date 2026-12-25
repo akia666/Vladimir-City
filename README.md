@@ -1,0 +1,26 @@
+# VLADIMIR 1:1
+
+[Играть в браузере](https://akia666.github.io/Vladimir-City/) · [Большая Московская вечером](https://akia666.github.io/Vladimir-City/?place=evening) · [Мост через Клязьму](https://akia666.github.io/Vladimir-City/?place=klyazma) · [Мост у Белого дома](https://akia666.github.io/Vladimir-City/?place=white)
+
+Трёхмерная прогулка по Владимиру. Масштаб задан в метрах. Улицы и контуры зданий взяты из OpenStreetMap. Большинство высот оценочные, фасады и детали улиц создаются по правилам. Для просмотра нужен браузер с WebGL 2.
+
+## Управление
+
+Щёлкните по сцене для обзора мышью. WASD отвечает за движение, B включает велосипед, W + R приподнимает переднее колесо. F включает полёт, M открывает карту, Esc возвращает курсор.
+
+## Локальная сборка
+
+Потребуются Node.js 24, uv и curl. Первая сборка загружает исходные данные и материалы. Из корня проекта выполните
+
+```sh
+npm ci
+node scripts/textures.mjs
+npm run osm
+npm run dem
+npm run build
+npm run preview -- --host 127.0.0.1 --port 5198
+```
+
+Команда npm run validate проверяет геометрию и движение. Для проверки в Chrome выполните node scripts/centre.mjs и node scripts/bridges.mjs при запущенном сервере предпросмотра.
+
+[Данные и лицензии](DATA_SOURCES.md) · [Ограничения](KNOWN_ISSUES.md) · [Публикация](.github/workflows)

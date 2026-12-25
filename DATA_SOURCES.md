@@ -43,3 +43,7 @@
 ## Мосты и путепроводы
 
 [Владимирская областная научная библиотека](https://elusive.lib33.ru/article/2946) описывает железобетонную арочную конструкцию моста через Клязьму. Длина оси OSM около 518 м охватывает также подходы и путепровод. Геометрия арок, опор, фонарей и ограждений приближённая. Стрелецкий мост на Октябрьском проспекте и мост рядом с улицей Мира получили единый профиль с тротуарами. В месте пересечения с Лыбедской магистралью растр DEM сглаживает овраг. В модели нижняя дорога опущена до 6,65 м относительно растра для проезда под путепроводом. Точные отметки инженерной съёмки недоступны.
+
+## Street and vegetation details
+
+OpenStreetMap contributors (ODbL) provide shop and amenity points. Signs use category labels and estimated facade positions. Poly Haven [CC0](https://polyhaven.com/license) provides [grass](https://polyhaven.com/a/grass_medium_01), [leaf cards](https://polyhaven.com/a/jacaranda_tree), [bark](https://polyhaven.com/a/bark_brown_01) and [paving](https://polyhaven.com/a/brick_pavement_03). scripts/textures.mjs downloads the 1K JPG diffuse and applicable alpha maps at build time.

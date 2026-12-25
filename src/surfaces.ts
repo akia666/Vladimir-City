@@ -71,6 +71,22 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
       function strip(l:number,h:number,y:number,color:number,start=0,end=len){
         drape(batch,[pt(start,l),pt(start,h),pt(end,h),pt(end,l)],y,color)
       }
+      // Pave the gap between the carriageway and the mapped footway in the old centre.
+      const centre=Math.hypot(...a)<1600
+      if(centre&&main&&!type.endsWith('_link')){
+        batch.surface=2
+        for(const side of [-1,1]){
+          const inset=Math.min(1.6,len*.24)
+          strip(side*r,side*(r+2.2),.114,0xc0b8a8)
+          if(near){
+            strip(side*r,side*(r+.18),.137,0xe3ded3,inset,len-inset)
+            for(let s=inset;s<len-inset;s+=1.3){
+              strip(side*r,side*(r+.18),.141,0x948f88,s,s+.023)
+            }
+          }
+        }
+        batch.surface=1
+      }
       strip(-r,r,level,col)
       if(near){
         if(rail){

@@ -35,7 +35,7 @@ bounds = geo.box(40.398+x0/scale,56.13-z1/111340,40.398+x1/scale,56.13-z0/111340
 geo.prepare(bounds)
 out=Path('public')
 (out/'c').mkdir(exist_ok=True,parents=True)
-chunks=defaultdict(lambda:dict(buildings=[],roads=[],trees=[],areas=[],signals=[]))
+chunks=defaultdict(lambda:dict(buildings=[],roads=[],trees=[],areas=[],signals=[],fixtures=[]))
 known=defaultdict(list)
 streets=defaultdict(list)
 lines=[]
@@ -164,15 +164,23 @@ def land(t):
     if natural=='wood' or use=='forest':return 'forest'
     if t.get('leisure') in ['park','garden','recreation_ground']:return 'park'
     if use in ['grass','meadow','village_green','cemetery','orchard'] or natural in ['grassland','scrub','heath']:return 'grass'
+shops=[]
+labels={'cafe':'КАФЕ','bakery':'ПЕКАРНЯ','restaurant':'РЕСТОРАН','books':'КНИГИ','pharmacy':'АПТЕКА','florist':'ЦВЕТЫ','clothes':'ОДЕЖДА','shoes':'ОБУВЬ','hairdresser':'ПАРИКМАХЕРСКАЯ','supermarket':'ПРОДУКТЫ','convenience':'ПРОДУКТЫ','fast_food':'ЗАКУСОЧНАЯ','optician':'ОПТИКА','bar':'БАР','bank':'БАНК','jewelry':'ЮВЕЛИРНЫЙ','coffee':'КОФЕ','pastry':'КОНДИТЕРСКАЯ','ice_cream':'МОРОЖЕНОЕ','pub':'ПАБ','museum':'МУЗЕЙ'}
 errors=0
-for obj in areas().with_filter(osm.filter.KeyFilter('building','highway','railway','natural','landuse','leisure','amenity','place','waterway','area:highway')):
+for obj in areas().with_filter(osm.filter.KeyFilter('building','highway','railway','natural','landuse','leisure','amenity','place','waterway','area:highway','shop','tourism')):
     t=obj.tags
     if obj.is_node():
         prop='trees' if t.get('natural')=='tree' else 'signals' if t.get('highway')=='traffic_signals' else None
-        if not prop: continue
+        amenity=t.get('amenity')
+        fixture=amenity if amenity in ('bench','waste_basket') else t.get('highway') if t.get('highway') in ('bus_stop','crossing') else None
+        label=labels.get(t.get('shop') or amenity or t.get('tourism'))
+        if not prop and not fixture and not label:continue
         x=round((obj.location.lon-40.398)*scale,2)
         z=round((56.13-obj.location.lat)*111340,2)
-        if geo.contains_xy(clip,x,z):chunks[tile(x,z)][prop].append((x,z))
+        if not geo.contains_xy(clip,x,z):continue
+        if prop:chunks[tile(x,z)][prop].append((x,z))
+        if fixture:chunks[tile(x,z)]['fixtures'].append([fixture,x,z])
+        if label:shops.append((x,z,label))
         continue
     if obj.is_relation():continue
     if obj.is_way():
@@ -213,6 +221,13 @@ def save(path,data):
         tmp=path.with_suffix('.partial')
         tmp.write_bytes(raw)
         tmp.replace(path)
+buildings=[b for c in chunks.values() for b in c['buildings']]
+tree=geo.STRtree([geo.Polygon(b['p'],b.get('holes',[])) for b in buildings])
+for x,z,label in shops:
+    point=geo.Point(x,z)
+    for idx in tree.query(point,predicate='within'):
+        buildings[idx].setdefault('shops',[]).append((x,z,label))
+print('Buildings with tagged shops',sum('shops' in b for b in buildings))
 for k,data in sorted(chunks.items(),key=lambda item: math.hypot(*item[0])):
     i,j=k
     for b in data['buildings']:

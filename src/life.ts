@@ -15,6 +15,31 @@ const key=(a:Point,walk:boolean)=>(walk?'p':'v')+Math.round(a[0]*10)+','+Math.ro
 const apart=(a:{x:number,z:number},b:{x:number,z:number})=>Math.hypot(a.x-b.x,a.z-b.z)
 const white=new THREE.Color()
 const temp=new THREE.Object3D()
+const hair=[0x4f3828,0x292522,0xb28c60,0x756558,0x392c2b,0x948b82]
+const jeans=[0x344351,0x3e3a37,0x514f48,0x303437]
+
+// Chamfered belt lines, each given as height, half width, rear and nose.
+// The roof narrows towards the centre and the windscreen slopes more than the back.
+function coachwork(rings:number[][]){
+  const pos:number[]=[]
+  const loops=rings.map(([y,w,r,f,c])=>[
+    [-w+c,y,r],[w-c,y,r],[w,y,r+c],[w,y,f-c],
+    [w-c,y,f],[-w+c,y,f],[-w,y,f-c],[-w,y,r+c]
+  ])
+  for(let j=1;j<loops.length;j++){
+    const lo=loops[j-1],hi=loops[j]
+    for(let i=0;i<8;i++){
+      const n=(i+1)%8
+      pos.push(...lo[i],...hi[i],...hi[n],...lo[i],...hi[n],...lo[n])
+    }
+  }
+  const top=loops[loops.length-1],base=loops[0]
+  for(let i=1;i<7;i++)pos.push(...top[0],...top[i+1],...top[i],...base[0],...base[i],...base[i+1])
+  const g=new THREE.BufferGeometry()
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3))
+  g.computeVertexNormals()
+  return g
+}
 
 // One draw per geometry/material pair. The moving batches stay near the camera.
 class Batch {
@@ -51,6 +76,8 @@ export class Life {
   private wheels:Batch
   private lights:Batch
   private pools:Batch
+  private bodies:Batch
+  private glass:Batch
   private batches:Batch[]
   private lanes:Lane[]=[]
   private graph=new Map<string,Lane[]>()
@@ -65,8 +92,15 @@ export class Life {
 
   constructor(scene:THREE.Scene){
     this.parts=new Batch(scene,new THREE.BoxGeometry(),1800)
-    this.globes=new Batch(scene,new THREE.SphereGeometry(.5,8,6),180)
-    this.wheels=new Batch(scene,new THREE.CylinderGeometry(.5,.5,1,10).rotateZ(Math.PI/2),260)
+    this.globes=new Batch(scene,new THREE.SphereGeometry(.5,8,5),1400)
+    this.wheels=new Batch(scene,new THREE.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2),430)
+    this.bodies=new Batch(scene,coachwork([
+      [.23,.79,-2,2,.19],[.32,.89,-2.1,2.1,.15],[.66,.91,-2.12,2.1,.16],
+      [.79,.89,-2.1,2.07,.17],[.91,.85,-1.97,1.26,.15],[.95,.84,-1.64,1.18,.13]
+    ]),36)
+    this.glass=new Batch(scene,coachwork([
+      [0,.845,-1.65,1.22,.13],[.46,.717,-1.12,.51,.135],[.5,.69,-1.05,.46,.12]
+    ]),36)
     this.lights=new Batch(scene,new THREE.BoxGeometry(),500,true)
     const geom=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
     this.pools=new Batch(scene,geom,120,true)
@@ -79,7 +113,7 @@ export class Life {
     mat.map=new THREE.DataTexture(px,64,64)
     mat.map.needsUpdate=true
     mat.transparent=true;mat.depthWrite=false;mat.blending=THREE.AdditiveBlending
-    this.batches=[this.parts,this.globes,this.wheels,this.lights,this.pools]
+    this.batches=[this.parts,this.globes,this.wheels,this.lights,this.pools,this.bodies,this.glass]
   }
   private random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -157,8 +191,11 @@ export class Life {
     let people=0
     for(const a of this.agents)if(a.lane.walk)people++
     let cars=this.agents.length-people
-    for(let i=0;i<50&&(cars<35||people<65);i++){
-      const lane=this.lanes[Math.floor(this.random()*this.lanes.length)]
+    const initial=this.time<2
+    const candidates=initial?this.lanes.filter(l=>l.length>8&&Math.hypot(l.a[0]-p.x,l.a[1]-p.z)<85):[]
+    for(let i=0;i<(initial?145:50)&&(cars<35||people<65);i++){
+      const pool=i<64&&candidates.length?candidates:this.lanes
+      const lane=pool[Math.floor(this.random()*pool.length)]
       const {walk,dx,dz,offset,length,a}=lane
       if(walk?people>=65||length<3:cars>=35||length<8)continue
       const d=length*this.random(),bias=walk?(this.random()-.5)*.49:0
@@ -239,32 +276,93 @@ export class Life {
     return true
   }
   private obstacles:ReturnType<typeof nearby>=[]
-  private draw(a:Agent,night:boolean){
+  private draw(a:Agent,night:boolean,viewer:THREE.Vector3){
     const {x,y,z,yaw,color}=a
     const dx=Math.sin(yaw),dz=Math.cos(yaw)
+    const close=(x-viewer.x)**2+(z-viewer.z)**2<55**2
     if(a.lane.walk){
-      const swing=.45*Math.sin(a.age*4.6)*Math.min(1,a.speed)
-      this.globes.add(x,y+1.59,z,.235,.29,.235,yaw,0xccab8f)
-      this.globes.add(x,y+1.665,z,.247,.17,.247,yaw,0x473b30)
-      this.parts.add(x,y+1.13,z,.391,.665,.265,yaw,color)
-      for(const s of [-1,1]){
-        const u=.104*s,v=-.18*s*swing
-        this.parts.add(x+dz*u+dx*v,y+.431,z-dx*u+dz*v,.153,.848,.173,yaw,0x393e42,s*swing)
-        this.parts.add(x+dz*.237*s-dx*v,y+1.134,z-dx*.237*s-dz*v,.114,.59,.152,yaw,color,-s*swing)
+      const size=.92+.13*((a.pace-.8)/.28)
+      const phase=a.age*4.55/size, speed=Math.min(1,a.speed)
+      const bob=.025*Math.cos(2*phase)*speed
+      const skin=(color%3===0?0xc39473:0xd9b496)
+      const pants=jeans[color%jeans.length]
+      const part=(batch:Batch,u:number,h:number,v:number,w:number,b:number,l:number,c:number,pitch=0)=>
+        batch.add(x+(dz*u+dx*v)*size,y+h*size,z+(-dx*u+dz*v)*size,w*size,b*size,l*size,yaw,c,pitch)
+      const round=this.globes
+      part(round,0,1.595+bob,.035,.206,.268,.226,skin)
+      part(round,0,1.666+bob,.008,.222,.17,.242,hair[color%hair.length],-.22)
+      part(round,0,1.19+bob,.015,.427,.635,.289,color,.055)
+      part(round,0,.952+bob,0,.397,.328,.271,color)
+      if(close){
+        part(round,0,1.343+bob,.017,.485,.268,.258,color)
+        part(round,0,1.451+bob,.016,.15,.194,.15,skin)
+        part(round,0,1.591+bob,.141,.04,.05,.046,skin)
+        if(color%3===0)part(round,0,1.188+bob,-.14,.323,.431,.2,0x443f39,.06)
+      }
+      for(const side of [-1,1]){
+        // Inverse kinematics keeps the planted shoe level and flexes the other knee.
+        const swing=side*Math.sin(phase)*speed
+        const rise=Math.max(0,side*Math.cos(phase))*speed
+        const hip=.861+bob,ankle=.081+.112*rise,reach=.304*swing
+        const drop=hip-ankle
+        const knee=Math.sqrt(Math.max(0,.419**2-(drop*drop+reach*reach)/4))
+        const dir=-Math.atan2(reach,drop),flex=Math.atan2(knee,Math.hypot(drop,reach)/2)
+        const thigh=dir-flex,shin=dir+flex
+        const kh=hip-.419*Math.cos(thigh),kv=-.419*Math.sin(thigh)
+        const u=.099*side
+        if(close){
+          part(round,u,(hip+kh)/2,kv/2,.168,.553,.181,pants,thigh)
+          part(round,u,(kh+ankle)/2,(kv+reach)/2,.136,.508,.144,pants,shin)
+          part(round,u,ankle-.021,reach+.051,.143,.12,.279,0x292a29,rise*.23)
+        }else part(this.parts,u,(hip+ankle)/2,reach/2,.141,.81,.157,pants,dir)
+        const arm=.358*swing+.105,fore=arm-.36
+        const elbow=1.36+bob-.299*Math.cos(arm),v=-.299*Math.sin(arm)
+        if(close){
+          part(round,side*.226,(elbow+1.36+bob)/2,v/2,.137,.402,.145,color,arm)
+          part(round,side*.239,elbow-.124*Math.cos(fore),v-.124*Math.sin(fore),.109,.337,.126,color,fore)
+          part(round,side*.239,elbow-.294*Math.cos(fore),v-.294*Math.sin(fore),.085,.137,.099,skin,fore)
+        }else part(round,side*.225,1.115+bob,v,.132,.608,.162,color,arm)
       }
     }else{
       const grade=THREE.MathUtils.clamp((this.elevation(a.lane,x+dx*1.31,z+dz*1.31)-this.elevation(a.lane,x-dx*1.31,z-dz*1.31))/2.62,-.3,.3)
-      const tilt=-Math.atan(grade)
-      this.parts.add(x,y+.617,z,1.79,.673,4.14,yaw,color,tilt)
-      this.parts.add(x-dx*.19,y+1.168-grade*.19,z-dz*.19,1.56,.487,2.38,yaw,0x47535a,tilt)
-      this.parts.add(x-dx*.19,y+1.423-grade*.19,z-dz*.19,1.58,.087,2.395,yaw,color,tilt)
-      this.parts.add(x-dx*.19,y+1.17-grade*.19,z-dz*.19,1.59,.48,.116,yaw,color,tilt)
-      for(const s of [-1,1]){
-        for(const t of [-1,1]){
-          this.wheels.add(x+s*dz*.846+t*dx*1.31,y+.316+t*grade*1.31,z-s*dx*.846+t*dz*1.31,.181,.613,.613,yaw,0x292c2d)
+      const tilt=-Math.atan(grade),sn=Math.sin(tilt),cs=Math.cos(tilt)
+      const length=.943+.154*(a.pace-.8)/.28
+      const cabin=color%3===0?1.26:color%3===1?1.06:.93
+      const put=(batch:Batch,u:number,h:number,v:number,w:number,b:number,l:number,c:number,pitch=0)=>{
+        const f=v*cs+h*sn
+        batch.add(x+dz*u+dx*f,y+h*cs-v*sn,z-dx*u+dz*f,w,b,l,yaw,c,tilt+pitch)
+      }
+      const dark=0x262a2e
+      put(this.bodies,0,0,0,1,1,length,color)
+      put(this.glass,0,.922,0,1,cabin,length,0x384551)
+      put(this.parts,0,.921+.49*cabin,-.292*length,1.376,.071,1.522*length,color)
+      put(this.parts,0,.245,0,1.55,.14,3.83*length,dark)
+      put(this.parts,0,.424,2.104*length,1.238,.174,.031,dark)
+      put(this.parts,0,.559,-2.12*length,.486,.129,.034,0xe3ded3)
+      if(close){
+        put(this.parts,0,.481,2.129*length,.477,.109,.032,0xeae6dc)
+        put(this.parts,0,.718,2.095*length,.834,.11,.031,dark)
+        put(this.parts,0,.689,-2.114*length,.489,.033,.031,0x807d79)
+      }
+      for(const side of [-1,1]){
+        put(this.parts,side*.789,.931+.226*cabin,-.319*length,.092,.464*cabin,.099,dark)
+        if(close){
+          put(this.globes,side*.938,.976,.917*length,.224,.128,.187,color)
+          for(const d of [-.897,.132])put(this.parts,side*.88,.794,d*length,.037,.039,.159,0x949390)
+          put(this.parts,side*.9,.318,0,.034,.084,1.91*length,dark)
         }
-        this.lights.add(x+s*dz*.632+dx*2.075,y+.715+grade*2.075,z-s*dx*.632+dz*2.075,.382,.161,.071,yaw,night?0xfffcd3:0xe6e1d7,tilt)
-        this.lights.add(x+s*dz*.644-dx*2.075,y+.708-grade*2.075,z-s*dx*.644-dz*2.075,.333,.158,.071,yaw,a.speed<1?0xff3f29:0x9a2c20,tilt)
+        for(const t of [-1,1]){
+          const axle=t*1.324*length
+          put(this.wheels,side*.849,.317,axle,.2,.638,.638,0x1e2022)
+          put(this.wheels,side*.95,.317,axle,.011,.384,.384,0xa7a9a9)
+          if(close)put(this.wheels,side*.96,.317,axle,.014,.154,.154,0x55595a)
+        }
+        put(this.lights,side*.614,.713,2.081*length,.358,.128,.074,night?0xfffcd3:0xd1d9db)
+        put(this.lights,side*.595,.704,-2.102*length,.357,.132,.064,a.speed<1?0xff3f29:0x9a2c20)
+        if(close){
+          put(this.lights,side*.784,.712,2.018*length,.087,.104,.123,night?0xffda89:0xe39243)
+          put(this.lights,side*.781,.701,-2.047*length,.109,.124,.116,0xae3425)
+        }
       }
     }
   }
@@ -280,7 +378,7 @@ export class Life {
     }
     for(const b of this.batches)b.mesh.count=0
     this.agents=this.agents.filter(a=>this.step(a,Math.min(dt,.1),position))
-    for(const a of this.agents)this.draw(a,night)
+    for(const a of this.agents)this.draw(a,night,position)
     for(const {x,z,dx,dz,signal} of this.poles){
       const y=height(x,z),yaw=Math.atan2(dx,dz),h=signal?3.1:6.6
       this.parts.add(x,y+h/2,z,.113,h,.113,yaw,0x505656)
@@ -302,4 +400,5 @@ export class Life {
     for(const b of this.batches)b.commit()
   }
 }
+
 
