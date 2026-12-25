@@ -7,3 +7,4 @@
 5. Moved mesh preparation to a worker and transferred typed arrays. Added regression checks. Production build, all-cell data scan and Chrome suite passed. Validation captures include [the map](validation/map.jpg), [Dormition](validation/dormition.jpg), [Saint Demetrius](validation/demetrius.jpg), [bicycle](validation/bike.jpg) and [night](validation/night.jpg).
 6. Recorded the hardware and browser measurements in PERFORMANCE.md and unresolved fidelity limitations in KNOWN_ISSUES.md.
 7. Added Poly Haven textures, OSM facade tags, raised bridges and walkable stairways. Added bridge and stair destinations to the map. Earlier benchmarks predate these changes.
+8. Added custom Klyazma, Streletsky and Mira crossing meshes, local underpass grading, river reflections, cloud cover, layered trees, versioned data requests and direct view links. Use node scripts/bridges.mjs with APP_URL to test.

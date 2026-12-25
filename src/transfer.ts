@@ -34,6 +34,7 @@ export function unpack(parts:ReturnType<typeof pack>){
    geometry.boundingSphere=new T.Sphere().copy(part.bounds)
    mesh=new T.Mesh(geometry,material)
   }
+  if(material!==paving||part.cast)mesh.layers.enable(1)
   mesh.castShadow=part.cast;mesh.receiveShadow=part.receive;group.add(mesh)
  }
  return group

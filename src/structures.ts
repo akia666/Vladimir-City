@@ -1,3 +1,4 @@
+import {special,bridgeLevel,crossings} from './crossings'
 import type {Road,Chunk,Point} from './types'
 import {Batch,dist} from './batch'
 import type {Vec} from './batch'
@@ -42,9 +43,15 @@ function tread(s:Span,i:number){
 }
 export function surfaceHeight(chunks:Chunk[],x:number,z:number,feet=Infinity){
  let top=height(x,z)+.1
+ for(const b of crossings){
+  const d=b.along(x,z)
+  if(d<0||d>b.length||Math.abs(b.across(x,z))>b.edge)continue
+  const y=bridgeLevel(b,x,z)
+  if(y<=feet+.65)top=Math.max(top,y)
+ }
  for(const c of chunks){
   let list=nearby.get(c)
-  if(!list){list=c.roads.filter(r=>r.bridge||r.type==='steps');nearby.set(c,list)}
+  if(!list){list=c.roads.filter(r=>(r.bridge&&!special(r))||r.type==='steps');nearby.set(c,list)}
   for(const r of list)for(const s of spans(r)){
    const u=x-s.a[0],v=z-s.a[1],d=u*s.dx+v*s.dz
    if(d<-.08||d>s.length+.08||Math.abs(u*s.dz-v*s.dx)>r.w/2+.08)continue
@@ -57,6 +64,7 @@ export function surfaceHeight(chunks:Chunk[],x:number,z:number,feet=Infinity){
 }
 
 export function drawStructure(m:Batch,r:Road,near:boolean){
+ if(special(r))return
  const stair=r.type==='steps',rail=r.type==='rail',half=r.w/2
  const walk=stair||['footway','path','pedestrian','cycleway'].includes(r.type)
  const depth=stair?.24:walk?.38:1.05
@@ -119,6 +127,21 @@ export function drawStructure(m:Batch,r:Road,near:boolean){
 }
 
 export function resolveRailings(chunks:Chunk[],p:{x:number,z:number},feet:number){
+ for(const b of crossings){
+  const d=b.along(p.x,p.z)
+  if(d<0||d>b.length)continue
+  const l=b.across(p.x,p.z)
+  if(Math.abs(l)>b.edge+.4)continue
+  const h=feet-b.level(d)
+  if(h<-.6||h>1.3)continue
+  for(const offset of [b.edge-.17,b.road+.13]){
+   const gap=Math.abs(l)-offset
+   if(Math.abs(gap)>.28||offset<b.road+.3&&h>1)continue
+   const shift=((gap>0?.28:-.28)-gap)*Math.sign(l)
+   p.x-=shift*b.dz
+   p.z+=shift*b.dx
+  }
+ }
  for(const chunk of chunks){
   const roads=nearby.get(chunk)
   if(!roads)continue

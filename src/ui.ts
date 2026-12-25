@@ -3,7 +3,7 @@ import {Vector3} from 'three'
 import type {Player} from './player'
 import type {Sky} from './sky'
 import type {ChunkManager} from './chunks'
-import {Atlas,gate,el} from './map'
+import {Atlas,gate,el,bridgeView,whiteView,sights} from './map'
 import type {Place,City} from './types'
 import {height} from './terrain'
 const paths:Record<string,string>={
@@ -36,10 +36,19 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
   else {yaw=place.name==='Соборная площадь'?-2.54:0;pitch=.03}
   if(player.mode==='fly')pitch=-.4
   if(player.mode==='bike')pitch=-.13
-  player.teleport(place.x,place.z,yaw,pitch,player.mode==='fly'?75:0)
+  let altitude=player.mode==='fly'?75:0
+  if(place===bridgeView||place===whiteView){
+   mode('fly')
+   const river=place===bridgeView
+   yaw=river?2.16:1.75
+   pitch=river?.04:.018
+   altitude=river?4:2.5
+  }else if(place.name.startsWith('Стрелецкий'))yaw=.19
+  else if(place.name.startsWith('Мост у'))yaw=-.6
+  player.teleport(place.x,place.z,yaw,pitch,altitude)
   el('loading').hidden=false
  }
- jump(gate)
+
  const atlas=new Atlas(city,jump)
  const paused=()=>menu.open||atlas.dialog.open
  let inspect=false
@@ -57,6 +66,9 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  document.querySelectorAll<HTMLElement>('[data-icon]').forEach(b=>b.innerHTML=icon(b.dataset.icon!))
  buttons.forEach(b=>b.onclick=()=>mode(b.dataset.mode as Player['mode']))
  mode('walk')
+ const locationKey=new URLSearchParams(location.search).get('place')
+ const destinations:Record<string,Place>={mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
+ jump(locationKey&&Object.hasOwn(destinations,locationKey)?destinations[locationKey]:gate)
  el('mini').onclick=el('openMap').onclick=showMap
  el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
  el('settings').onclick=()=>menu.showModal()

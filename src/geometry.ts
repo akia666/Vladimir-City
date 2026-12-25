@@ -1,3 +1,4 @@
+import {crossings,buildCrossing} from './crossings'
 import * as T from 'three'
 import { Batch, at, triangulate, dist, mix } from './batch'
 import type { Chunk, Building, Point } from './types'
@@ -116,11 +117,53 @@ function structure(m:Batch,b:Metadata,near:boolean){
   m.surface=0
 }
 
-export const bark=new T.CylinderGeometry(.13,.21,1,6)
-export const leaf=new T.DodecahedronGeometry(1,0)
-export const canopy=new T.MeshLambertMaterial({flatShading:true})
-export const trunk=new T.MeshLambertMaterial({color:0x817462})
-const green=[0x91a66d,0x889d72,0x788f65,0xa4ad7e,0x799273]
+export const bark=new T.CylinderGeometry(.48,1,1,5,1,true)
+export const leaf=new T.IcosahedronGeometry(1,0)
+export const canopy=new T.MeshLambertMaterial()
+export const trunk=new T.MeshLambertMaterial({color:0x73604e})
+const green=[0x79954d,0x63814b,0x627d41,0x93a95a,0x638558,0x809953]
+// Stable world-space leaf clusters soften the outlines without alpha sorting.
+canopy.onBeforeCompile=shader=>{
+  const vars='varying vec3 woodPosition; varying float crownHeight;\n'
+  shader.vertexShader=vars+shader.vertexShader.replace('#include <begin_vertex>',`
+    #include <begin_vertex>
+    woodPosition=(instanceMatrix*vec4(position,1.)).xyz;
+    crownHeight=position.y;
+  `)
+  shader.fragmentShader=vars+`
+    float fleck(vec2 cell){
+      vec3 a=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
+      a+=dot(a,a.yzx+33.33);
+      return fract((a.x+a.y)*a.z);
+    }
+    float cluster(vec2 s){
+      vec2 i=floor(s),f=smoothstep(vec2(0.),vec2(1.),fract(s));
+      return mix(mix(fleck(i),fleck(i+vec2(1.,0.)),f.x),mix(fleck(i+vec2(0.,1.)),fleck(i+1.),f.x),f.y);
+    }
+  `+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    vec2 uv=woodPosition.xy+woodPosition.z*vec2(.73,.38);
+    float closeup=1.-smoothstep(38.,148.,length(vViewPosition));
+    vec2 side=woodPosition.zy-woodPosition.x*vec2(.55,.29);
+    float coarse=cluster(uv*3.6);
+    float fine=cluster(side*12.8);
+    float leaves=fleck(floor(uv*34.));
+    float facing=max(0.,dot(vNormal,normalize(vViewPosition)));
+    float foliage=coarse*.56+fine*.29+leaves*.15;
+    if(facing+.96*foliage<.45+.40*closeup) discard;
+    float shade=.86+.32*crownHeight+.68*(coarse-.5)+closeup*(.54*(fine-.5)+.46*(leaves-.5));
+    diffuseColor.rgb*=max(.15,shade);
+    diffuseColor.rgb+=vec3(.075,.067,.017)*smoothstep(.59,.87,foliage);
+  `)
+}
+trunk.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec2 barkUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','barkUV=uv;')
+  shader.fragmentShader='varying vec2 barkUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    #include <color_fragment>
+    float grain=sin(barkUV.x*100.+sin(barkUV.y*24.+barkUV.x*13.)*.9);
+    diffuseColor.rgb*=.72+.28*barkUV.y+.16*grain;
+  `)
+}
 function inside(p:Point[],x:number,z:number){
   let odd=false
   for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -149,18 +192,42 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
     }
   }
   if(!points.length)return
-  const crowns=new T.InstancedMesh(leaf,canopy,points.length)
-  const trunks=near?new T.InstancedMesh(bark,trunk,points.length):null
+  const lobes=near?5:1
+  const crowns=new T.InstancedMesh(leaf,canopy,points.length*(lobes+1))
+  const trunks=new T.InstancedMesh(bark,trunk,points.length*(near?6:1))
   const mat=new T.Matrix4(),color=new T.Color()
+  const axis=new T.Vector3(0,1,0),dir=new T.Vector3(),rot=new T.Quaternion(),scale=new T.Vector3(),center=new T.Vector3()
+  let stem=0,leafIndex=0
+  function limb(x:number,y:number,z:number,dx:number,dy:number,dz:number,width:number){
+    dir.set(dx,dy,dz)
+    scale.set(width,dir.length(),width)
+    rot.setFromUnitVectors(axis,dir.normalize())
+    center.set(x+dx*.5,y+dy*.5,z+dz*.5)
+    trunks.setMatrixAt(stem++,mat.compose(center,rot,scale))
+  }
+  function crown(x:number,y:number,z:number,r:number,h:number,angle:number,tint:number){
+    rot.setFromAxisAngle(axis,angle)
+    crowns.setMatrixAt(leafIndex,mat.compose(center.set(x,y,z),rot,scale.set(r,h,r*.91)))
+    crowns.setColorAt(leafIndex++,color.multiplyScalar(tint))
+    color.multiplyScalar(1/tint)
+  }
   points.forEach(([x,z],i)=>{
-    const y=height(x,z),h=5.5+rand()*6,r=h*(.22+rand()*.096)
-    trunks?.setMatrixAt(i,mat.makeScale(1,h*.61,1).setPosition(x,y+h*.29,z))
-    crowns.setMatrixAt(i,mat.makeScale(r,h*.39,r*.94).setPosition(x,y+h*.67,z))
-    crowns.setColorAt(i,color.setHex(green[Math.floor(rand()*green.length)]))
+    const y=height(x,z),h=5.5+rand()*6,r=h*(.238+rand()*.108)
+    color.setHex(green[Math.floor(rand()*green.length)])
+    const phase=x*3.13+z*2.7+i,leanX=.032*h*Math.cos(phase),leanZ=.032*h*Math.sin(phase)
+    limb(x,y-.22,z,leanX,h*.72,leanZ,h*.027)
+    crown(x+leanX,y+h*.75,z+leanZ,r*(near?.78:1),h*.319,phase,1.14)
+    for(let j=0;j<lobes;j++){
+      const angle=phase+j*2.4,variation=Math.sin(phase*1.94+j*4.86)
+      const dx=Math.cos(angle)*r*.58,dz=Math.sin(angle)*r*.58
+      const cy=h*(.59+.097*variation),fork=h*(.26+.034*j)
+      if(near)limb(x+leanX*fork/(h*.72),y+fork,z+leanZ*fork/(h*.72),dx,cy-fork,dz,h*.014)
+      crown(x+leanX+dx*(near?1:.26),y+cy,z+leanZ+dz*(near?1:.26),r*(near?.58+.105*variation:.93),h*(.21+.035*variation),angle,.87+.14*variation)
+    }
   })
   crowns.castShadow=near;crowns.receiveShadow=true
-  group.add(crowns)
-  if(trunks)group.add(trunks)
+  trunks.castShadow=near;trunks.receiveShadow=near
+  group.add(crowns,trunks)
 }
 
 export function buildChunk(data:Chunk,ix:number,iz:number,near:boolean){
@@ -169,6 +236,13 @@ export function buildChunk(data:Chunk,ix:number,iz:number,near:boolean){
   land(ground,ix,iz,data)
   roads(ground,data,near)
   ground.attach(group,false)
+  for(const bridge of crossings){
+    if(bridge.cell!==ix+'_'+iz)continue
+    const deck=new Batch()
+    buildCrossing(deck,bridge,near)
+    deck.attach(group,false)
+    group.children.at(-1)!.castShadow=true
+  }
   for(const b of data.buildings)structure(walls,b,near)
   walls.attach(group,near)
   vegetation(group,data,ix,iz,near)

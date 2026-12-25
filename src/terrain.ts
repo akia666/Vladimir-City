@@ -15,7 +15,16 @@ function sample(x:number,z:number){
  }
  const u=clamp((40.398+x/X+180)/360*1048576-2504*256-.5)
  const i=Math.floor(v)*2048+Math.floor(u),a=u%1,b=v%1
- return ((samples[i]*(1-a)+samples[i+1]*a)*(1-b)+(samples[i+2048]*(1-a)+samples[i+2049]*a)*b)/10
+ const elevation=((samples[i]*(1-a)+samples[i+1]*a)*(1-b)+(samples[i+2048]*(1-a)+samples[i+2049]*a)*b)/10
+ // DEM pixels cover both the overpass and the road in the ravine.
+ // Restore the lower grade along the two mapped carriageways.
+ if(Math.abs(x+352)<110&&Math.abs(z+263)<60){
+  const along=Math.abs((x+352)*.982-(z+263)*.189)
+  const across=Math.abs((x+352)*.189+(z+263)*.982)
+  const ramp=(t:number)=>Math.max(0,Math.min(1,t))
+  return elevation-6.65*ramp((95-along)/63)*ramp((22-across)/10)
+ }
+ return elevation
 }
 export function height(x:number,z:number){
  const i=Math.floor(x/8)*8,j=Math.floor(z/8)*8,a=(x-i)/8,b=(z-j)/8

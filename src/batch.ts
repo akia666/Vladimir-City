@@ -19,10 +19,18 @@ export const stone=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSid
 export const facades=stone.clone()
 export const paving=stone.clone()
 export const nightFactor={value:0}
+export const water={
+ reflection:{value:null as T.Texture|null},elapsed:{value:0},
+ viewport:{value:new T.Vector2(1,1)},strength:{value:0}
+}
 paving.onBeforeCompile=shader=>{
+  Object.assign(shader.uniforms,water)
   const vars='varying vec2 worldXZ; varying float surfaceKind;\n'
   shader.vertexShader=vars+'attribute float finish;\n'+shader.vertexShader.replace('#include <uv_vertex>','worldXZ=position.xz;surfaceKind=finish;')
   shader.fragmentShader=vars+`
+    uniform sampler2D reflection;
+    uniform vec2 viewport;
+    uniform float elapsed,strength;
     float grain(vec2 cell){
       vec3 p=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
       p+=dot(p,p.yzx+33.33);
@@ -41,11 +49,20 @@ paving.onBeforeCompile=shader=>{
       float blades=(grain(floor(worldXZ*vec2(48.,26.)))-.5)*(1.-smoothstep(.025,.12,footprint));
       diffuseColor.rgb*=mix(vec3(.39,.55,.39),vec3(1.,1.02,.86),patchiness)+blades*.31;
     }else if(surfaceKind>2.5){
-      float ripple=noise2d(worldXZ*vec2(.65,4.4))-.5;
-      float wave=noise2d(worldXZ*vec2(.25,1.3))-.5;
-      float grazing=1.-abs(normalize(vViewPosition).z);
-      float glint=smoothstep(.22,.42,ripple+.25*wave)*(1.-smoothstep(.1,.45,footprint));
-      diffuseColor.rgb=mix(vec3(.043,.16,.17),vec3(.31,.49,.59),clamp(.42+wave*.21+ripple*.28+grazing*.47,0.,1.))+glint*.25;
+      vec2 uv=vec2(dot(worldXZ,vec2(.82,-.57)),dot(worldXZ,vec2(.57,.82)));
+      float wave=noise2d(uv*vec2(.58,2.1)+elapsed*vec2(.17,.48))-.5;
+      float ripple=noise2d(uv*vec2(2.6,8.4)-elapsed*vec2(.43,1.15)+wave)-.5;
+      float fine=noise2d(worldXZ*vec2(13.,7.)+elapsed*.88)-.5;
+      float crest=wave*.42+ripple*.5+fine*.21;
+      vec2 sampleUV=gl_FragCoord.xy/viewport;
+      sampleUV.y=1.-sampleUV.y;
+      sampleUV+=vec2(ripple*.005+fine*.002,crest*.024);
+      vec4 reflected=texture2D(reflection,sampleUV);
+      float fresnel=pow(1.-clamp(abs(dot(normalize(vViewPosition),normalize(vNormal))),0.,1.),3.);
+      vec3 lake=mix(vec3(.026,.105,.115),vec3(.32,.54,.67),fresnel*.87+crest*.21);
+      float influence=strength*reflected.a*(.46+.47*fresnel);
+      diffuseColor.rgb=mix(lake,reflected.rgb*vec3(.58,.7,.76),influence)+crest*.052;
+      diffuseColor.rgb+=smoothstep(.31,.47,crest)*.28;
     }else if(surfaceKind>.5 && footprint<.3){
       float coarse=noise2d(worldXZ*1.65)-.5;
       float fine=(grain(floor(worldXZ*90.))-.5)*(1.-smoothstep(.012,.065,footprint));

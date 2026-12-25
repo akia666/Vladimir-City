@@ -1,3 +1,4 @@
+import {RiverReflection} from './reflections'
 import {loadTextures} from './textures'
 import * as T from 'three'
 import {initTerrain} from './terrain'
@@ -9,13 +10,14 @@ import {controls,toast} from './ui'
 import {gps} from './projection'
 import {el,mini,bearing} from './map'
 async function start(){
- const [city]=await Promise.all([fetch(import.meta.env.BASE_URL+'index.json').then(r=>r.json()),initTerrain()])
+ const [city]=await Promise.all([fetch(import.meta.env.BASE_URL+'index.json?v='+import.meta.env.VITE_CITY_VERSION).then(r=>r.json()),initTerrain()])
  const renderer=new T.WebGLRenderer({canvas:el('world'),antialias:true,powerPreference:'high-performance'})
  renderer.shadowMap.type=T.PCFShadowMap
  loadTextures()
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(68,1,.075,2000)
  scene.add(camera)
  const chunks=new ChunkManager(scene,city.chunks),sky=new Sky(scene),player=new Player(camera,renderer.domElement),life=new Life(scene)
+ const reflection=new RiverReflection()
  const ui=controls(player,renderer,camera,city,chunks,sky)
  let last=performance.now(),sample=last,hud=0,frames=0,fps=0,errors=0
  const p=camera.position
@@ -28,6 +30,7 @@ async function start(){
   player.update(dt,chunks.local,active)
   sky.update(active?dt:0,p,chunks.radius)
   if(active||changed)life.update(active?dt:0,chunks.local,p,sky.night)
+  reflection.update(renderer,scene,camera,active?dt:0)
   renderer.render(scene,camera)
   frames++
   if(now-sample>=1000){fps=Math.round(frames*1000/(now-sample));el('fps').textContent=String(fps);frames=0;sample=now}

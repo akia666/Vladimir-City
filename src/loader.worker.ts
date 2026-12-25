@@ -9,7 +9,7 @@ self.onmessage=async({data:{key,i,j,near,known}})=>{
  await terrain
  if(!data&&known){
   try{
-   const r=await fetch(import.meta.env.BASE_URL+'c/'+key+'.json')
+   const r=await fetch(import.meta.env.BASE_URL+'c/'+key+'.json?v='+import.meta.env.VITE_CITY_VERSION)
    if(!r.ok)throw Error(r.statusText)
    data=await r.json() as Chunk
    cache.set(key,data)

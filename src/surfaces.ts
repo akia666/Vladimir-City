@@ -59,7 +59,7 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
     const walk=/^(path|footway|pedestrian|steps|cycleway|bridleway|track)$/.test(type)
     const rail=type==='rail'
     batch.surface=walk?2:1
-    const main=/^(primary|secondary|trunk|tertiary|motorway)$/.test(type)
+    const main=/^(primary|secondary|trunk|tertiary|motorway)(_link)?$/.test(type)
     const col=rail?0x8c877f:walk?0xe1dfd6:main?0x62676c:type==='service'?0x898c8b:0x74797c
     const level=rail?.15:walk?.13:main?.083:.065
     const r=Math.max(.35,w/2)

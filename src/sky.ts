@@ -7,15 +7,29 @@ export class Sky{
  private dome=new T.Mesh(new T.SphereGeometry(1600,32,16),new T.ShaderMaterial({
   uniforms:{horizon:{value:this.fog.color},top:{value:new T.Color()}},
   vertexShader:'varying vec3 v;void main(){v=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:`varying vec3 v;uniform vec3 horizon,top;void main(){
+  fragmentShader:`varying vec3 v;uniform vec3 horizon,top;
+  float hashSky(vec2 p){return fract(sin(dot(mod(p,300.),vec2(13.45,72.91)))*347.53);}
+  float cloudNoise(vec2 p){
+   vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+   return mix(mix(hashSky(i),hashSky(i+vec2(1.,0.)),f.x),
+              mix(hashSky(i+vec2(0.,1.)),hashSky(i+1.),f.x),f.y);
+  }
+  void main(){
    float y=clamp(normalize(v).y*1.6,0.,1.);
    gl_FragColor=vec4(mix(horizon,top,pow(y,.7)),1.);
+   vec3 dir=normalize(v);
+   dir.y=abs(dir.y);
+   vec2 uv=dir.xz/max(.045,dir.y)*vec2(1.7,2.8);
+   float n=cloudNoise(uv)*.51+cloudNoise(uv*2.13)*.26+cloudNoise(uv*4.3)*.14+cloudNoise(uv*9.)*.09;
+   float clouds=smoothstep(.49,.74,n)*smoothstep(.015,.18,dir.y);
+   gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon*(.88+.23*n),clouds*.82);
    #include <colorspace_fragment>
   }`,side:T.BackSide,depthWrite:false}))
  hour=15.75
  cycle=false
  night=false
  constructor(scene:T.Scene){
+  this.dome.layers.enable(1);this.sun.layers.enable(1);this.ambient.layers.enable(1)
   scene.fog=this.fog;this.dome.renderOrder=-10
   scene.add(this.dome,this.sun,this.sun.target,this.ambient)
   this.sun.castShadow=true
