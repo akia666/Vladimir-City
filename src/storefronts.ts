@@ -23,7 +23,7 @@ export function shopSigns(b:Building):ShopSign[]{
 }
 function choose(b:Building):Facade|null{
   const p=b.p
-  if(!p.length||b.h<3.2||Math.hypot(...p[0])>1700)return null
+  if(!p.length||b.h<3.2||(!b.shops?.length&&Math.hypot(...p[0])>1700))return null
   const shops=b.shops
   const commerce=Boolean(shops?.length)||/^(commercial|retail|supermarket|shop|kiosk|hotel)$/.test(b.type??'')
   if(!commerce&&!(b.type==='yes'&&b.h<16))return null

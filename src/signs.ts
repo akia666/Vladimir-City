@@ -6,21 +6,22 @@ import type {Chunk} from './types'
 import {height as ground} from './terrain'
 import {nightFactor} from './batch'
 
+const brands:Record<string,string>={"Пятёрочка":"168445","Магнит":"d91a2d","Магнит Косметик":"c43072","Бристоль":"94212d","Красное & Белое":"c51024","Перекрёсток":"137e4d","Лента":"124592","ВкусВилл":"108145","Дикси":"eb6610","Fix Price":"1658ab","DNS":"ef700c","М.Видео":"c20d27","OZON":"1054ec","Wildberries":"961988","Яндекс Маркет":"433c2e","Сбербанк":"167546","ВТБ":"143e89"}
 const styles=['#203d36','#6e2b23','#252e3d','#524532','#26312c','#283747']
-const labels=['КАФЕ','ПЕКАРНЯ','РЕСТОРАН','КНИГИ','АПТЕКА','ЦВЕТЫ','ОДЕЖДА','ОБУВЬ','ПАРИКМАХЕРСКАЯ','ПРОДУКТЫ','ЗАКУСОЧНАЯ','ОПТИКА','БАР','БАНК','ЮВЕЛИРНЫЙ','КОФЕ','КОНДИТЕРСКАЯ','МОРОЖЕНОЕ','ПАБ','МУЗЕЙ']
+const labels=['КАФЕ','ПЕКАРНЯ','РЕСТОРАН','КНИГИ','АПТЕКА','ЦВЕТЫ','ОДЕЖДА','ОБУВЬ','ПАРИКМАХЕРСКАЯ','ПРОДУКТЫ','ЗАКУСОЧНАЯ','ОПТИКА','БАР','БАНК','ЮВЕЛИРНЫЙ','КОФЕ','КОНДИТЕРСКАЯ','МОРОЖЕНОЕ','ПАБ','МУЗЕЙ',...Object.keys(brands)]
 function createMaterial(){
  const canvas=document.createElement('canvas')
  canvas.width=2048
- canvas.height=1024
+ canvas.height=2048
  const context=canvas.getContext('2d')!
  labels.forEach((text,i)=>{
   const x=i%4*512,y=Math.floor(i/4)*128
-  context.fillStyle=styles[i%styles.length]
+  context.fillStyle=brands[text]?'#'+brands[text]:styles[i%styles.length]
   context.fillRect(x,y,512,128)
   context.strokeStyle='#c8ac75'
   context.lineWidth=2
-  context.strokeRect(x+10,y+9,492,110)
-  context.font=i%2?'bold 61px Georgia':'600 59px Segoe UI'
+  if(!brands[text])context.strokeRect(x+10,y+9,492,110)
+  context.font=brands[text]?'bold 76px Arial':i%2?'bold 61px Georgia':'600 59px Segoe UI'
   context.fillStyle='#ffedc7'
   context.textAlign='center'
   context.textBaseline='middle'
@@ -84,7 +85,7 @@ export function addSigns(group:T.Group,chunk:Chunk){
    for(const [u,v] of quad){
     const t=(u-.5)*Math.min(width,height*6.8)
     positions.push(x+dx*t-dz*.025,y+(v-.5)*height,z+dz*t+dx*.025)
-    uv.push((index%4+.006+u*.988)/4,1-(Math.floor(index/4)+.02+(1-v)*.96)/8)
+    uv.push((index%4+.006+u*.988)/4,1-(Math.floor(index/4)+.02+(1-v)*.96)/16)
    }
   }
  }

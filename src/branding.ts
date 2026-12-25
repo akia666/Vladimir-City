@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {finish,type Site} from './addresses'
 
+const windowPane=new T.MeshPhysicalMaterial({color:0xb1cfdd,transparent:true,opacity:.22,roughness:.13,depthWrite:false,side:T.DoubleSide})
+const fixture=new T.MeshBasicMaterial({color:0xfffaeb})
 const cache=new Map<string,T.MeshBasicMaterial>()
 function print(s:Site,small:boolean){
  const key=s.brand+small
@@ -54,6 +56,24 @@ export function branding(group:T.Group,s:Site){
   const mesh=new T.Mesh(new T.PlaneGeometry(w,l),print(s,small))
   mesh.position.set(x,v,z);mesh.rotation.y=s.yaw
   group.add(mesh)
+ }
+ if(office){
+  for(const side of [-1,1]){
+   const [x,z]=s.pt(4*side,.135)
+   const glass=new T.Mesh(new T.PlaneGeometry(5.64,h-y-.1),windowPane)
+   glass.position.set(x,(h+y)/2,z);glass.rotation.y=s.yaw
+   group.add(glass)
+  }
+  panel(0,-6.70,y+1.74,4.6,.59)
+  for(const u of [-4,0,4])for(const d of [-1.4,-3.6,-5.9]){
+   const [x,z]=s.pt(u,d)
+   const light=new T.Mesh(new T.BoxGeometry(1.7,.04,.32),fixture)
+   light.position.set(x,h-.04,z);light.rotation.y=s.yaw
+   group.add(light)
+  }
+  const [x,z]=s.pt(0,-3.4)
+  const lamp=new T.PointLight(0xffeed9,13,8,1.6)
+  lamp.position.set(x,h-.2,z);group.add(lamp)
  }
  panel(0,cap+.018,h+.43,office?9.58:7.98,.85)
  panel(2,.243,y+1.43,1.27,.39,true)

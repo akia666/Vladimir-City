@@ -13,3 +13,5 @@
 11. Physical street and facade shaders, HDR illumination, solar direction, H to hide UI, Ultra profile. Checked local 1080p day, dusk and night scenes with scripts/realism.mjs.
 
 12. Checked animated foliage and apartment shader in Chrome on Klyazma, White House and central street day/night views.
+
+13. Added a walkable office lobby, glass balconies, road wear and drainage, and exact brand tag matching. Local Chrome office round trip, stores, High lighting tests and geometry validation passed.

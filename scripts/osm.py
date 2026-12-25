@@ -164,6 +164,8 @@ def land(t):
     if natural=='wood' or use=='forest':return 'forest'
     if t.get('leisure') in ['park','garden','recreation_ground']:return 'park'
     if use in ['grass','meadow','village_green','cemetery','orchard'] or natural in ['grassland','scrub','heath']:return 'grass'
+brands={v.casefold().replace('ё','е').replace(' ',''):v for v in ["Пятёрочка","Магнит","Магнит Косметик","Бристоль","Красное & Белое","Перекрёсток","Лента","ВкусВилл","Дикси","Fix Price","DNS","М.Видео","OZON","Wildberries","Яндекс Маркет","Сбербанк","ВТБ"]}
+brands.update({'красноеибелое':'Красное & Белое','сбер':'Сбербанк','озон':'OZON','вайлдберриз':'Wildberries'})
 shops=[]
 labels={'cafe':'КАФЕ','bakery':'ПЕКАРНЯ','restaurant':'РЕСТОРАН','books':'КНИГИ','pharmacy':'АПТЕКА','florist':'ЦВЕТЫ','clothes':'ОДЕЖДА','shoes':'ОБУВЬ','hairdresser':'ПАРИКМАХЕРСКАЯ','supermarket':'ПРОДУКТЫ','convenience':'ПРОДУКТЫ','fast_food':'ЗАКУСОЧНАЯ','optician':'ОПТИКА','bar':'БАР','bank':'БАНК','jewelry':'ЮВЕЛИРНЫЙ','coffee':'КОФЕ','pastry':'КОНДИТЕРСКАЯ','ice_cream':'МОРОЖЕНОЕ','pub':'ПАБ','museum':'МУЗЕЙ'}
 errors=0
@@ -174,6 +176,12 @@ for obj in areas().with_filter(osm.filter.KeyFilter('building','highway','railwa
         amenity=t.get('amenity')
         fixture=amenity if amenity in ('bench','waste_basket') else t.get('highway') if t.get('highway') in ('bus_stop','crossing') else None
         label=labels.get(t.get('shop') or amenity or t.get('tourism'))
+        if (t.get('shop') and t.get('shop') not in ('vacant','no','closed')) or amenity in ('bank','post_office'):
+            for tag in ('brand','name'):
+                match=brands.get(t.get(tag,'').casefold().replace('ё','е').replace(' ',''))
+                if match:
+                    label=match
+                    break
         if not prop and not fixture and not label:continue
         x=round((obj.location.lon-40.398)*scale,2)
         z=round((56.13-obj.location.lat)*111340,2)

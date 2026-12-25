@@ -58,3 +58,5 @@ The following sources informed original geometric approximations and drawn lette
 - r9386255 — [Pyaterochka, Nizhnyaya Dubrova 48](https://vgv33.ru/vladimir/streets/nizhnyaya-dubrova/048.htm) and [Novopark area photos](https://stroimgroup.ru/zhk-novo-park/)
 
 [Poly Haven CC0](https://polyhaven.com/license) 1K OpenGL normals and ARM maps for [asphalt](https://polyhaven.com/a/asphalt_02), [pavers](https://polyhaven.com/a/brick_pavement_03), [brick](https://polyhaven.com/a/brick_wall_02) and [concrete](https://polyhaven.com/a/concrete_wall_004). [Overcast Soil Pure Sky](https://polyhaven.com/a/overcast_soil_puresky) supplies HDR image-based lighting. [Central street photos](https://wikiway.com/russia/vladimir/) are visual references only. Street massing is approximate.
+
+[Office opening report](https://kontinent-realty.ru/kompanija/novosti/otkrytie-novogo-ofisa-kontinent-rielti-g-vladimir.html) confirms panoramic glazing. Desks and floor plan have low confidence. Additional brand labels use OSM node name/brand within polygons. Local snapshot has 15 matched chains. These have not been independently photo-verified.

@@ -51,7 +51,7 @@ export function storefront(m:Batch,s:Site){
    const x=dir*(1.15+(j+.5)*pane)
    const a=x-pane/2,b=x+pane/2
    m.surface=office?44:41
-   m.wall(pt(a,.135),pt(b,.135),y+.08,h,0x707e87,1,1)
+   if(!office)m.wall(pt(a,.135),pt(b,.135),y+.08,h,0x707e87,1,1)
    m.surface=0
    box(a,b,.14,.212,h-.48,h-.42,frame)
    box(a,b,.14,.22,y+.07,y+.15,frame)
@@ -64,6 +64,7 @@ export function storefront(m:Batch,s:Site){
   box(u-.135,u+.135,.02,.4,y,h,office?ink:frame)
   const edge=dir*(w-.08)
   box(edge-.1,edge+.1,.02,.28,y,h,frame)
+  if(!office){
   const x=dir*.5
   m.surface=45
   m.wall(pt(x-.48,.26),pt(x+.48,.26),y,h,0x4c6069,1,1)
@@ -72,6 +73,7 @@ export function storefront(m:Batch,s:Site){
   box(x-.5,x+.5,.26,.33,h-.39,h-.31,frame)
   box(x-.5,x+.5,.26,.35,y,y+.12,frame)
   box(dir*.14-.018,dir*.14+.018,.33,.41,y+.73,y+1.41,silver)
+  }
   const rx=dir*2.08
   for(const d of [.65,1.42,2.13])box(rx-.03,rx+.03,d,d+.055,y-rise-.2,y+.91-(d>2?.24:0),silver)
   for(const l of [.47,.91]){
@@ -82,7 +84,7 @@ export function storefront(m:Batch,s:Site){
    }
   }
  }
- box(-.035,.035,.25,.339,y,h,frame)
+ if(!office)box(-.035,.035,.25,.339,y,h,frame)
  if(!office&&!red&&!magnit){
   for(const x of [-4.7,-3.3,3.3,4.7]){
    box(x-.065,x+.065,2.95,3.08,y-rise-.4,y+.34,0xf2bc24)
@@ -90,6 +92,40 @@ export function storefront(m:Batch,s:Site){
   }
  }
  if(office){
+  // Reception room behind the real frontage. Coordinates in metres.
+  box(-7,7,-7,.16,y-.24,y,0xcac8c0)
+  for(let j=-6;j<=6;j++){
+   box(j-.009,j+.009,-7,0,y,y+.003,0x928e84)
+   if(j<0)box(-7,7,j-.008,j+.008,y,y+.003,0x928e84)
+  }
+  box(-7,7,-7,-6.84,y,h+.12,white)
+  box(-7,7,-7,.01,h,h+.15,white)
+  box(-2.51,2.51,-6.84,-6.73,y,h,ink)
+  box(-1.85,1.85,-5.7,-5.03,y,y+1.02,white)
+  box(-1.89,1.89,-5.73,-5,y+1.02,y+1.11,0xab8063)
+  box(-1.85,1.85,-5.03,-5.01,y+.18,y+.31,ink)
+  for(const d of [-1,1]){
+   const x=d*6.82
+   box(x-.08,x+.08,-7,.03,y,h,white)
+   for(let j=0;j<13;j++){
+    const u=d*(2.59+j*.16)
+    box(u-.036,u+.036,-6.84,-6.67,y,h,0xb18a63)
+   }
+   for(const z of [-2,-4.85]){
+    const u=d*4.38
+    box(u-1.42,u+1.42,z-.39,z+.39,y+.71,y+.78,0xc59d79)
+    for(const dir of [-1,1]){
+     const v=u+dir*1.21
+     box(v-.055,v+.055,z-.33,z+.33,y,y+.71,dark)
+    }
+    box(u-.32,u+.32,z-.04,z+.04,y+.89,y+1.28,dark)
+    box(u-.043,u+.043,z-.04,z+.04,y+.78,y+.89,dark)
+    box(u-.28,u+.28,z-.94,z-.46,y+.39,y+.48,ink)
+    box(u-.28,u+.28,z-.94,z-.84,y+.4,y+.99,ink)
+    box(u-.04,u+.04,z-.74,z-.66,y,y+.39,dark)
+    box(u-.26,u+.26,z-.9,z-.48,y,y+.05,dark)
+   }
+  }
   for(const x of [-4.62,4.62])box(x-.1,x+.1,.32,cap,y-rise-.28,h,white)
   for(const dir of [-1,1])for(let i=0;i<8;i++){
    const x=dir*(2.5+i*.23)
@@ -115,4 +151,12 @@ export function porchHeight(x:number,z:number){
   if(step<Math.round(rise/.15))return y-.15*step
  }
  return -Infinity
+}
+
+// A continuous collision corridor through the open central doors.
+export function officePass(x:number,z:number){
+ const site=addresses.kontinent
+ const [u,v]=site.pt(0,0),c=Math.cos(site.yaw),s=Math.sin(site.yaw)
+ const d=(x-u)*s+(z-v)*c,l=Math.abs((x-u)*c-(z-v)*s)
+ return d<.72&&d> -4.64&&l<(d>-.48?.72:2.55)?site.ground()+.45:undefined
 }

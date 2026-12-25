@@ -68,6 +68,12 @@ paving.onBeforeCompile=shader=>{
       float fine=(grain(floor(worldXZ*90.))-.5)*(1.-smoothstep(.012,.065,footprint));
       float graininess=surfaceKind<1.5?.24:.09;
       float tone=1.+coarse*graininess*.45+fine*graininess;
+      if(surfaceKind<1.5){
+        float repairs=noise2d(worldXZ*.31)+.17*noise2d(worldXZ*2.7)+.035*fine;
+        tone*=1.-.19*smoothstep(.815,.831,repairs);
+        tone+=.055*(noise2d(worldXZ*.08)-.45);
+        if(vColor.r>.53&&surfaceKind<1.5)tone*=.61+.39*smoothstep(.27,.59,noise2d(worldXZ*15.));
+      }
 
       diffuseColor.rgb*=mix(tone,1.,smoothstep(.07,.3,footprint));
     }

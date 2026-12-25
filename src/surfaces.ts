@@ -79,6 +79,9 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
           const inset=Math.min(1.6,len*.24)
           strip(side*r,side*(r+2.2),.114,0xc0b8a8)
           if(near){
+            const left=pt(inset,side*r),right=pt(len-inset,side*r)
+            const curb=(p:Point,h:number)=>at(p,height(...p)+h)
+            batch.quad(curb(left,level),curb(right,level),curb(right,.137),curb(left,.137),0x938e84)
             strip(side*r,side*(r+.18),.137,0xe3ded3,inset,len-inset)
             for(let s=inset;s<len-inset;s+=1.3){
               strip(side*r,side*(r+.18),.141,0x948f88,s,s+.023)
@@ -92,6 +95,29 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
         if(rail){
           for(const d of [-.76,.76])strip(d-.065,d+.065,.178,0x555453)
         }else if(main){
+          if(len>12&&w>5){
+            const seed=Math.abs(Math.floor(a[0]*2.7+a[1]*.6))
+            for(const side of [-1,1]){
+             for(const wheel of [-.74,.74]){
+              const center=side*r*.5+wheel
+              strip(center-.115,center+.115,level+.003,0x5d6166,1,len-1)
+             }
+             for(let s=5+seed%9;s<len-2;s+=24){
+              const d=side*(r-.52)
+              strip(d-.17,d+.17,level+.009,0x494945,s,s+.57)
+              for(let j=0;j<7;j++)strip(d-.14,d+.14,level+.012,0x232527,s+.04+j*.075,s+.079+j*.075)
+             }
+            }
+            if(seed%3===0){
+             const cover=pt(len*.47,.55)
+             for(let i=0;i<20;i++){
+              const arc=(j:number,t:number):Point=>[cover[0]+t*Math.cos(j*Math.PI/10),cover[1]+t*Math.sin(j*Math.PI/10)]
+              const atRoad=(p:Point)=>at(p,height(...p)+level+.012)
+              batch.tri(atRoad(cover),atRoad(arc(i,.29)),atRoad(arc(i+1,.29)),0x4c4945)
+              batch.quad(atRoad(arc(i,.29)),atRoad(arc(i+1,.29)),atRoad(arc(i+1,.34)),atRoad(arc(i,.34)),0x303131)
+             }
+            }
+          }
           for(const d of [-r+.3,r-.3])strip(d-.062,d+.062,level+.012,0xcdcbc2)
           if(w>=5.6 || (oneway && w>=5.2))
             for(let s=.8;s<len-1;s+=7)strip(-.075,.075,level+.012,0xe3e0cc,s,Math.min(s+3.1,len-.3))

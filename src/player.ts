@@ -1,4 +1,4 @@
-import {porchHeight} from './addresses'
+import {officePass,porchHeight} from './addresses'
 import * as THREE from 'three'
 import {Bicycle} from './bicycle'
 import {height} from './terrain'
@@ -196,6 +196,14 @@ export class Player {
       for(let pass=0;pass<4;pass++){
         let hit=false
         for(const b of close){
+          if(b.building.id==='w157874831'&&!fly){
+            const floor=officePass(p.x,p.z)
+            if(floor!==undefined&&this.foot<floor+2.35){
+              ground=Math.max(ground,floor)
+              ceiling=Math.min(ceiling,floor+2.5-this.eye)
+              continue
+            }
+          }
           if(b.arch){
             // Contact with the vaulted soffit while flying through the arch.
             const x=p.x+54.3,z=p.z-348.6

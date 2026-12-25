@@ -39,6 +39,9 @@ function details(m:Batch,a:Point,b:Point,bays:number,floors:number,base:number,t
     m.wall(pt(s-.85,.08),pt(s+.85,.08),bottom,base+2.35,0x474846)
     for(const k of [-.39,.39])m.wall(pt(s+k-.31,.11),pt(s+k+.31,.11),bottom+.35,base+2.2,0x617786)
     slab(s,1.22,.96,base+2.58)
+    m.wall(pt(s+.91,.10),pt(s+1.05,.10),bottom+1.12,bottom+1.46,0x202426)
+    m.wall(pt(s+.93,.11),pt(s+1.03,.11),bottom+1.34,bottom+1.42,0x76a294)
+    for(const delta of [-.055,.055])m.wall(pt(s+delta-.017,.145),pt(s+delta+.017,.145),bottom+.89,bottom+1.25,0xc0ad8e)
   }
   if(!apartments||len<14||h<2.1)return
   for(let i=1;i<bays-1;i+=4)for(let f=1;f<Math.min(32,floors);f++){
@@ -50,6 +53,15 @@ function details(m:Batch,a:Point,b:Point,bays:number,floors:number,base:number,t
       m.wall(rail[k],rail[k+1],y+.89,y+.96,0x515e61)
     }
     m.wall(rail[1],rail[2],y+.96,y+1.06,0x7d8786)
+    if((i+f*7+Math.round(a[0]))%3!==0&&h>2.42){
+      const high=y+h-.17
+      for(let k=0;k<3;k++)m.wall(rail[k],rail[k+1],y+1.06,high,0x647985)
+      for(let j=-2;j<=2;j++){
+        const u=s+j*w*.207
+        m.wall(pt(u-.023,1.022),pt(u+.023,1.022),y+1.06,high,0xe6e1d3)
+      }
+      m.wall(rail[1],rail[2],high,high+.075,0xd3cfc5)
+    }
   }
 }
 function structure(m:Batch,b:Metadata,near:boolean){
@@ -89,7 +101,9 @@ function structure(m:Batch,b:Metadata,near:boolean){
       const bays=!sparse&&len>2.65&&b.h>2.7?Math.max(1,Math.round(len/(historic?2.9:house?3:3.35))):0
       const front=shop&&shop.index===i&&ring===p
       m.surface=near?(front?32:style*8)+finish:0
-      m.wall(a,c,low-.8,wallTop,col,bays,floors,base)
+      if(near&&site?.brand==='office'&&i<2){
+        m.wall(a,c,site.ground()+3.01,wallTop,col)
+      }else m.wall(a,c,low-.8,wallTop,col,bays,floors,base)
       m.surface=0
       if(near&&front)addShops(m,shop,wallTop)
       else if(near&&!site&&bays>1&&ring===p)details(m,a,c,bays,floors,base,wallTop,apartment&&!historic,sign,!shop&&i===longest)
