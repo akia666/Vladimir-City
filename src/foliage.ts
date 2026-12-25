@@ -32,3 +32,23 @@ export function meadow(group:T.Group,spots:number[][]){
  grass.receiveShadow=true
  group.add(grass)
 }
+
+export const breeze={value:0}
+export const seasonTint={value:new T.Color(0xffffff)}
+export function animateGreenery(mat:T.MeshLambertMaterial){
+ const original=mat.onBeforeCompile
+ mat.onBeforeCompile=(shader,renderer)=>{
+  original.call(mat,shader,renderer)
+  Object.assign(shader.uniforms,{breeze,seasonTint})
+  shader.vertexShader='uniform float breeze;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   vec3 stemOrigin=instanceMatrix[3].xyz;
+   float gust=sin(breeze*1.74+stemOrigin.x*.49+stemOrigin.z*.34)+.41*sin(breeze*4.2+stemOrigin.z);
+   transformed.x+=gust*(position.y+.54)*.039;
+   transformed.z+=gust*(position.y+.52)*.014;
+   #include <project_vertex>
+  `)
+  shader.fragmentShader='uniform vec3 seasonTint;\n'+shader.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=seasonTint;')
+ }
+}
+animateGreenery(leaves)
+animateGreenery(blades)

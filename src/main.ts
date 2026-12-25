@@ -1,3 +1,4 @@
+import {breeze} from './foliage'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {RiverReflection} from './reflections'
 import {loadTextures} from './textures'
@@ -34,6 +35,7 @@ async function start(){
   if(chunks.errors.size>errors){toast('Ошибка загрузки участка карты');errors=chunks.errors.size}
   const active=chunks.ready&&!ui.paused()
   player.update(dt,chunks.local,active)
+  if(active)breeze.value+=dt
   sky.update(active?dt:0,p,chunks.radius)
   renderer.toneMappingExposure=sky.exposure
   if(active||changed)life.update(active?dt:0,chunks.local,p,sky.night)

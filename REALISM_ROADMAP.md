@@ -1,8 +1,8 @@
 # Vladimir realism roadmap
 
 1. Delivered first lighting pass. ACES, HDR sky lighting, equinox solar direction, adjustable PCF shadows, four sets of PBR maps. Pending cascades, screen-space occlusion and additional materials.
-2. Vegetation. Pending wind and varied silhouettes.
-3. Buildings. Pending residential parallax and individual lighting.
+2. Vegetation. Wind, finer crowns and five proportions implemented. Pending botanic species and distant impostors.
+3. Buildings. Added residential parallax, curtains, blinds and staggered lighting. Remaining trim and regional surveys pending.
 4. Stores. Four mapped entrances. Pending office access and additional photo surveys.
 5. Streets. Pending surface wear and more road furniture.
 6. Traffic. Pending vehicle and crowd improvements.

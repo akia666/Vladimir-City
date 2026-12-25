@@ -1,5 +1,5 @@
 import {byId,storefront} from './addresses'
-import {branch,leaves,meadow} from './foliage'
+import {branch,leaves,meadow,animateGreenery} from './foliage'
 import {streetFurniture} from './street'
 import {crossings,buildCrossing} from './crossings'
 import * as T from 'three'
@@ -126,8 +126,8 @@ function structure(m:Batch,b:Metadata,near:boolean){
   m.surface=0
 }
 
-export const bark=new T.CylinderGeometry(.48,1,1,5,1,true)
-export const leaf=new T.IcosahedronGeometry(1,0)
+export const bark=new T.CylinderGeometry(.48,1,1,9,1,true)
+export const leaf=new T.IcosahedronGeometry(1,1)
 export const canopy=new T.MeshLambertMaterial()
 export const trunk=new T.MeshLambertMaterial({color:0xb7a692})
 const green=[0x79954d,0x63814b,0x627d41,0x93a95a,0x638558,0x809953]
@@ -165,6 +165,7 @@ canopy.onBeforeCompile=shader=>{
     diffuseColor.rgb+=vec3(.075,.067,.017)*smoothstep(.59,.87,foliage);
   `)
 }
+animateGreenery(canopy)
 trunk.onBeforeCompile=shader=>{
   shader.vertexShader='varying vec2 barkUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nbarkUV=uv;')
   shader.fragmentShader='varying vec2 barkUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
@@ -204,7 +205,7 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
     const greenSpace=data.areas.filter(a=>['grass','park','forest'].includes(a.type))
     const spots:number[][]=[]
     const saved=seed
-    if(greenSpace.length)for(let i=0;i<256;i+=6)for(let j=0;j<256;j+=6){
+    if(greenSpace.length)for(let i=0;i<256;i+=4)for(let j=0;j<256;j+=4){
       const x=ix*256+i+rand()*4,z=iz*256+j+rand()*4
       if(greenSpace.some(a=>inside(a.p,x,z)&&!a.holes?.some(r=>inside(r,x,z)))&&clear(x,z))
         spots.push([x,height(x,z)+.045,z])
@@ -213,7 +214,7 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
     seed=saved
   }
   if(!points.length)return
-  const foliage=near?new T.InstancedMesh(branch,leaves,points.length*12):null
+  const foliage=near?new T.InstancedMesh(branch,leaves,points.length*18):null
   const tilt=new T.Euler()
   const lobes=near?5:1
   const crowns=new T.InstancedMesh(leaf,canopy,points.length*(lobes+1))
@@ -235,14 +236,16 @@ function vegetation(group:T.Group,data:Chunk,ix:number,iz:number,near:boolean){
     color.multiplyScalar(1/tint)
   }
   points.forEach(([x,z],i)=>{
-    const y=height(x,z),h=5.5+rand()*6,r=h*(.238+rand()*.108)
+    const form=Math.floor(Math.abs(Math.sin(x*11+z)*239))%5
+    const y=height(x,z),h=(5.5+rand()*6)*[1.28,1,.91,1.05,.94][form]
+    const r=h*(.238+rand()*.108)*[.56,1,1.21,.79,1.08][form]
     color.setHex(green[Math.floor(rand()*green.length)])
     const phase=x*3.13+z*2.7+i,leanX=.032*h*Math.cos(phase),leanZ=.032*h*Math.sin(phase)
-    if(foliage)for(let j=0;j<12;j++){
-      const a=phase+j*2.4,t=j/11,spread=r*(.86-.43*t*t)
+    if(foliage)for(let j=0;j<18;j++){
+      const a=phase+j*2.4,t=j/17,spread=r*(.96-.45*t*t)
       center.set(x+leanX+spread*Math.cos(a),y+h*(.48+.48*t),z+leanZ+spread*Math.sin(a))
       rot.setFromEuler(tilt.set(.42*Math.cos(a*3),Math.PI/2-a,.72*Math.sin(a),'YXZ'))
-      foliage.setMatrixAt(i*12+j,mat.compose(center,rot,scale.set(r*1.35,r*.88,1)))
+      foliage.setMatrixAt(i*18+j,mat.compose(center,rot,scale.set(r*1.48,r*.97,1)))
     }
     limb(x,y-.22,z,leanX,h*.72,leanZ,h*.027)
     crown(x+leanX,y+h*.75,z+leanZ,r*(near?.78:1),h*.319,phase,1.14)

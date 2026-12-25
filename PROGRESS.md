@@ -11,3 +11,5 @@
 9. Added central storefronts, local shop categories, mapped street fixtures, pavement, cycling controls and day/evening views. Added instanced foliage cutouts in near cells. Tested in Chrome on Ryzen 5 7500F and RTX 4060. Run scripts/centre.mjs and scripts/bridges.mjs against the production preview.
 10. Added four address-specific entrances, porch heights, sign artwork, map destinations and scripts/shops.mjs. Checked production preview on the same RTX 4060 PC in Chrome.
 11. Physical street and facade shaders, HDR illumination, solar direction, H to hide UI, Ultra profile. Checked local 1080p day, dusk and night scenes with scripts/realism.mjs.
+
+12. Checked animated foliage and apartment shader in Chrome on Klyazma, White House and central street day/night views.
