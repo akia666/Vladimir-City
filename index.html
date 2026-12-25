@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="icon" href="data:,"><title>VLADIMIR 1:1 · Владимир</title><link rel="stylesheet" href="/src/style.css"></head>
+<body>
+<canvas id="world"></canvas>
+<header><svg width="37" height="40" viewBox="0 0 38 40" fill="currentColor"><path d="M18 1h2v3h2v1h-2v2q8 6 2 9h-6q-6-3 2-9V5h-2V4h2zM14 17h10v4H14zM4 23h30v15h-9v-6a6 6 0 0 0-12 0v6H4zM1 20h10v2H1zm26 0h10v2H27z"/></svg><strong>VLADIMIR</strong><span>1:1</span></header>
+<div id="bearing"><canvas id="compass"></canvas><b id="heading"></b></div>
+<nav class="panel"><button id="openMap" title="Карта и поиск (M)" data-icon="search"></button><button id="settings" title="Настройки" data-icon="settings"></button><button id="full" title="На весь экран" data-icon="expand"></button></nav>
+<div id="aim"></div><div id="inspect"></div>
+<button id="mini" class="panel" title="Открыть карту (M)"><canvas id="map"></canvas><kbd>M</kbd><span id="north">С</span><div><i data-icon="pin"></i><b id="street">Владимир</b></div></button>
+<div id="hint"><kbd>W A S D</kbd> Движение <span></span><i data-icon="mouse"></i> Клик для обзора <span></span><kbd>Esc</kbd> Меню</div>
+<aside><div id="modes" class="panel"><button data-mode="walk" data-icon="walk" title="Пешком"></button><button data-mode="bike" data-icon="bike" title="Велосипед (B)"></button><button data-mode="fly" data-icon="fly" title="Полёт (F)"></button></div><div id="stats"><b id="fps"></b> FPS <em></em><span id="time"></span></div><div id="coords"></div></aside>
+<footer><a href="https://www.openstreetmap.org/copyright" target="_blank">© OpenStreetMap</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank">Рельеф © Mapzen</a></footer>
+<div id="toast"></div>
+<dialog id="menu"><button class="close" data-icon="close" title="Закрыть"></button><h2>Настройки</h2>
+<label>Графика<select id="quality"><option>Низкая</option><option selected>Средняя</option><option>Высокая</option></select></label>
+<label>Дальность <output id="rangeVal"></output></label><input id="range" type="range" min="300" max="1050" step="30">
+<label>Чувствительность мыши <output id="speedVal"></output></label><input id="speed" type="range" min=".2" max="3" step=".1">
+<label>Время суток <output id="clockVal"></output></label><input id="clock" type="range" min="0" max="23.99" step=".05">
+<label>Смена дня и ночи<input type="checkbox" id="cycle"></label>
+<hr><p><kbd>Shift</kbd> Бег　<kbd>Space</kbd> Прыжок / вверх　<kbd>Ctrl</kbd> Вниз</p>
+<p><kbd>F</kbd> Полёт　<kbd>B</kbd> Велосипед　<kbd>M</kbd> Карта</p>
+<p><kbd>I</kbd> Высота здания в прицеле · ≈ оценка</p>
+<button class="primary closeMenu">Продолжить</button></dialog>
+<dialog id="atlas"><button class="close" data-icon="close" title="Закрыть"></button><section><h2>Владимир</h2><input id="search" placeholder="Поиск улицы или места" type="search"><div id="results"></div></section><canvas id="large"></canvas><div id="guide">Колесо для масштаба · Клик для перехода</div></dialog>
+<div id="loading">Загружаем Владимир…</div>
+<script type="module" src="/src/main.ts"></script></body></html>

@@ -1,0 +1,26 @@
+{
+  "name": "vladmir",
+  "version": "1.0.0",
+  "description": "Vladimir 1:1, an interactive WebGL city model",
+  "scripts": {
+    "test": "node scripts/check.mjs",
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "dem": "node scripts/dem.mjs",
+    "osm": "node scripts/osm.mjs",
+    "validate": "node scripts/validate.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "@types/three": "^0.188.0",
+    "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "private": true
+}

@@ -1,0 +1,93 @@
+import type { Chunk, Point } from './types'
+import { Batch, at, dist, mix, triangulate } from './batch'
+import { height } from './terrain'
+
+const GRID=8
+const shades:Record<string,number>={water:0x84a8b4,park:0xb6c59b,grass:0xbdc9a7,forest:0xa5b58c,parking:0xa2a39f}
+const axis=(p:Point,i:number)=>i===2?p[0]-p[1]:p[i]
+
+// Partition a convex polygon by exactly the same planes as the terrain mesh.
+// The resulting fan triangles cannot cut through a crest or bridge a valley.
+function drape(batch:Batch,p:Point[],offset:number,col:number,i=0):void{
+  if (p.length<3)return
+  if(i===3){
+    const verts=p.map(q=>at(q,height(...q)+offset))
+    for(let k=2;k<verts.length;k++)batch.tri(verts[0],verts[k-1],verts[k],col)
+    return
+  }
+  let min=Infinity,max=-Infinity
+  for(const a of p){const v=axis(a,i);min=Math.min(min,v);max=Math.max(max,v)}
+  for(let cut=(Math.floor(min/GRID)+1)*GRID;cut<max-1e-6;cut+=GRID){
+    const low:Point[]=[],high:Point[]=[]
+    let a=p[p.length-1],u=axis(a,i)-cut
+    for(const b of p){
+      const v=axis(b,i)-cut
+      if(u*v<0){
+        const q=mix(a,b,u/(u-v))
+        low.push(q);high.push(q)
+      }
+      if(v<=0)low.push(b)
+      if(v>=0)high.push(b)
+      a=b;u=v
+    }
+    drape(batch,low,offset,col,i+1)
+    p=high
+  }
+  drape(batch,p,offset,col,i+1)
+}
+
+export function land(batch:Batch,ix:number,iz:number,data:Chunk){
+  batch.surface=1
+  for(let x=ix*256;x<(ix+1)*256;x+=GRID){
+    for(let z=iz*256;z<(iz+1)*256;z+=GRID){
+      const v=(u:number,w:number):[number,number,number]=>[u,height(u,w),w]
+      batch.quad(v(x,z),v(x,z+GRID),v(x+GRID,z+GRID),v(x+GRID,z),0xd2cfc0)
+    }
+  }
+  for(const area of data.areas){
+    batch.surface=area.type==='parking'?1:0
+    const offset=area.type==='parking'?.045:area.type==='water'?.035:.021
+    triangulate(area.p,area.holes,(a,b,c)=>drape(batch,[a,b,c],offset,shades[area.type]??0xc2c5ad))
+  }
+}
+
+export function roads(batch:Batch,data:Chunk,near:boolean){
+  for(const {p,w,type,oneway} of data.roads){
+    const walk=/^(path|footway|pedestrian|steps|cycleway|bridleway|track)$/.test(type)
+    const rail=type==='rail'
+    batch.surface=walk?2:1
+    const main=/^(primary|secondary|trunk|tertiary|motorway)$/.test(type)
+    const col=rail?0x8c877f:walk?0xe1dfd6:main?0x62676c:type==='service'?0x898c8b:0x74797c
+    const level=rail?.15:walk?.13:main?.083:.065
+    const r=Math.max(.35,w/2)
+    for(let j=1;j<p.length;j++){
+      const a=p[j-1],b=p[j],len=dist(a,b)
+      if(len<.01)continue
+      const nx=(a[1]-b[1])/len,nz=(b[0]-a[0])/len
+      const pt=(s:number,t:number):Point=>[a[0]+s*nz+t*nx,a[1]-s*nx+t*nz]
+      function strip(l:number,h:number,y:number,color:number,start=0,end=len){
+        drape(batch,[pt(start,l),pt(start,h),pt(end,h),pt(end,l)],y,color)
+      }
+      strip(-r,r,level,col)
+      if(near){
+        if(rail){
+          for(const d of [-.76,.76])strip(d-.065,d+.065,.178,0x555453)
+        }else if(main){
+          for(const d of [-r+.3,r-.3])strip(d-.062,d+.062,level+.012,0xcdcbc2)
+          if(w>=5.6 || (oneway && w>=5.2))
+            for(let s=.8;s<len-1;s+=7)strip(-.075,.075,level+.012,0xe3e0cc,s,Math.min(s+3.1,len-.3))
+        }
+      }
+      // Fill the outside wedge of each bend, without widening the inner curve.
+      if(j<p.length-1){
+        const c=p[j+1],ln=dist(b,c)
+        if(ln<.01)continue
+        const n2x=(b[1]-c[1])/ln,n2z=(c[0]-b[0])/ln
+        const side=Math.sign(nz*n2x-nx*n2z)*r
+        if(side)drape(batch,[b,pt(len,side),[b[0]+n2x*side,b[1]+n2z*side]],level,col)
+      }else if(!walk){
+        for(const s of [-1,1])drape(batch,[b,pt(len,s*r),pt(len+r*.7,s*r*.7),pt(len+r,0)],level,col)
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+# Development log
+
+1. Audited an empty Windows workspace and set up Vite, Three.js and TypeScript. Defined a metre-based projection and 256 m cell format.
+2. Cached OSM and 64 Terrarium tiles. Prepared a 2 km centre extract first, then expanded to relation 389677 and a 128 m buffer. Checked polygon validity and the 897.69 m landmark baseline.
+3. Built the 8 m terrain mesh, roads and paths draped on matching triangles, building batches, special landmarks and instanced vegetation. Checked Golden Gate walk-through, wall contact and jump on local data.
+4. Integrated streaming, the Russian UI, day cycle, local traffic and cycling. First Chrome inspection identified an obstructed spawn and excessive sky in flight. Moved the camera and tuned lighting, landmark viewpoints and materials.
+5. Moved mesh preparation to a worker and transferred typed arrays. Added regression checks. Production build, all-cell data scan and Chrome suite passed. Validation captures include [the map](validation/map.jpg), [Dormition](validation/dormition.jpg), [Saint Demetrius](validation/demetrius.jpg), [bicycle](validation/bike.jpg) and [night](validation/night.jpg).
+6. Recorded the hardware and browser measurements in PERFORMANCE.md and unresolved fidelity limitations in KNOWN_ISSUES.md.
