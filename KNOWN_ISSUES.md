@@ -18,3 +18,5 @@ OSM brand tags can be outdated. Additional chain labels select an approximate fa
 Precipitation is a camera-local particle effect with no roof occlusion outside the office. Snow cover is a shader blend. Trees keep their leaves. Taxis and vans use approximate silhouettes. Sounds are synthetic, stereo-panned and distance attenuated for nearby vehicles. Birdsong, detailed braking, full acoustic geometry and realistic acoustic samples remain pending. WebGL2 only.
 
 Wire joints and poles are approximate. There is no electrical network simulation. Distant crowns face the camera. The four graphics profiles are differentiated by render scale and shadow resolution.
+
+The bus represents a simulated local trip near a mapped stop, with no passenger boarding, timetable, guaranteed repeat frequency or ride mode. Direction and lane selection are approximate. Signal timings and yielding are heuristic and collisions can still occur. Up to 18 nearby pedestrians use skinned geometry, with cheaper articulated shapes beyond 18 m. Vehicle plates are synthetic and may repeat.

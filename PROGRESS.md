@@ -19,3 +19,5 @@
 14. Added weather and seasonal controls, wet roads, rain ripples, rain and snow particles, walking bob, vehicle and pedestrian details and user-enabled procedural Web Audio. Verified all quality presets and lobby access in Chrome.
 
 15. Added estimated trolley wires along tagged routes, night floodlighting for heritage buildings, distant crown billboards, hour links, seasonal solar offsets and adaptive render scale.
+
+16. Added an animated city bus, stop view, cabin lighting, fictional region 33 plates, steering and lights, intersection prediction, tire spray and a near-camera skeletal crowd pool. Chrome checks cover loading at the stop, open doors, departure, motion and rainy night.

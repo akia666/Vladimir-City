@@ -4,7 +4,7 @@ import {Vector3} from 'three'
 import type {Player} from './player'
 import type {Sky} from './sky'
 import type {ChunkManager} from './chunks'
-import {Atlas,gate,centre,el,bridgeView,whiteView,sights} from './map'
+import {Atlas,gate,centre,stop,el,bridgeView,whiteView,sights} from './map'
 import type {Place,City} from './types'
 import {height} from './terrain'
 const paths:Record<string,string>={
@@ -31,6 +31,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
   let yaw=-1.42,pitch=.225
   if(place.name==='Мост через Клязьму'){yaw=.58;pitch=-.1}
   else if(place.name==='Лестница у Георгиевской'){yaw=.515;pitch=-.14}
+  else if(place===stop){yaw=1.23;pitch=-.025}
   else if(place===centre){yaw=-1.209;pitch=.07}
   else if(place===gate)yaw=-1.54
   else if(place.name==='Успенский собор'){yaw=-2.104;pitch=.32}
@@ -79,7 +80,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  if(locationKey==='evening')sky.hour=18.15
  const requestedHour=new URLSearchParams(location.search).get('hour')
  if(requestedHour&&+requestedHour>=0&&+requestedHour<24)sky.hour=+requestedHour
- const destinations:Record<string,Place>={...addresses,centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
+ const destinations:Record<string,Place>={...addresses,stop,centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
  jump(locationKey&&Object.hasOwn(destinations,locationKey)?destinations[locationKey]:gate)
  el('mini').onclick=el('openMap').onclick=showMap
  el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()

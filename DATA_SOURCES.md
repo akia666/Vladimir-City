@@ -62,3 +62,7 @@ The following sources informed original geometric approximations and drawn lette
 [Office opening report](https://kontinent-realty.ru/kompanija/novosti/otkrytie-novogo-ofisa-kontinent-rielti-g-vladimir.html) confirms panoramic glazing. Desks and floor plan have low confidence. Additional brand labels use OSM node name/brand within polygons. Local snapshot has 15 matched chains. These have not been independently photo-verified.
 
 See [reconstruction register](reconstruction.json) for address-specific provenance. OSM trolley_wire=yes/forward supplies 628 clipped road portions in this local snapshot, including 47 on Bolshaya Moskovskaya. [Dusk view at the Golden Gate](https://artem-kashkanov.ru/about-photo/mobile/smartphone-photo) informed illumination and overhead wiring. No photograph is redistributed. Cable and pole geometry is an approximation.
+
+## Street traffic
+
+[Bolshaya Moskovskaya bus photograph](https://fotobus.msk.ru/photo/3476924/) informed the red paint, dark windows and street setting. Original compact bus geometry, fictional plates, animated bodies and clothing are generated locally. No photos, vehicle models or route schedules are redistributed. Stop and corridor positions use OSM bus_stop and trolley_wire records. The simulation uses a local road graph rather than scheduled public transport data.

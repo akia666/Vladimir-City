@@ -32,3 +32,9 @@ npm run preview -- --host 127.0.0.1 --port 5198
 H скрывает интерфейс. Настройки погоды, сезона и громкости открываются через Esc. Чтобы войти в офис, двигайтесь прямо по ступеням.
 
 [Золотые ворота ночью](https://akia666.github.io/Vladimir-City/?hour=22) · [Степень точности зданий](reconstruction.json) · [План доработок](REALISM_ROADMAP.md)
+
+## Городской транспорт
+
+[Остановка на Большой Московской](https://akia666.github.io/Vladimir-City/?place=stop) · [Ночной автобус в дождь](https://akia666.github.io/Vladimir-City/?place=stop&hour=21&weather=rain)
+
+Автобус следует по модели дорожной сети. Двери закрываются перед отправлением. Посадка и поездки пока недоступны. Проверка в Chrome выполняется командой node scripts/traffic.mjs.

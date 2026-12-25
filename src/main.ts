@@ -59,7 +59,7 @@ async function start(){
   bearing(camera.rotation.y,sky.night)
   requestAnimationFrame(frame)
  }
- Object.assign(window,{metrics:()=>({x:p.x,y:p.y,z:p.z,fps,ratio:renderer.getPixelRatio(),mode:player.mode,errors,ready:chunks.ready,loaded:chunks.count,total:chunks.total,...renderer.info.render,...renderer.info.memory})})
+ Object.assign(window,{metrics:()=>({traffic:life.stats(),x:p.x,y:p.y,z:p.z,fps,ratio:renderer.getPixelRatio(),mode:player.mode,errors,ready:chunks.ready,loaded:chunks.count,total:chunks.total,...renderer.info.render,...renderer.info.memory})})
  requestAnimationFrame(frame)
 }
 start().catch(e=>{el('loading').textContent='Ошибка запуска · '+e.message;console.error(e)})

@@ -1,11 +1,16 @@
+import {Spray} from './spray'
+import {water} from './batch'
+import {Citizens} from './citizens'
+import {plateAtlas} from './plates'
+import {busModel,animateBus} from './transit'
 import * as THREE from 'three'
 import {height} from './terrain'
 import {surfaceHeight} from './structures'
 import type {Chunk,Point} from './types'
 import {nearby,separate} from './player'
 
-type Lane={a:Point,b:Point,key:string,end:string,dx:number,dz:number,length:number,offset:number,speed:number,walk:boolean,raised:boolean,limit:number}
-type Agent={lane:Lane,d:number,x:number,y:number,z:number,speed:number,yaw:number,age:number,blocked:number,color:number,bias:number,pace:number}
+type Lane={artery:boolean,width:number,a:Point,b:Point,key:string,end:string,dx:number,dz:number,length:number,offset:number,speed:number,walk:boolean,raised:boolean,limit:number}
+type Agent={bus?:boolean,waiting?:number,served?:Point,open?:number,next?:Lane,blink?:number,braking?:boolean,lane:Lane,d:number,x:number,y:number,z:number,speed:number,yaw:number,age:number,blocked:number,color:number,bias:number,pace:number}
 type Lamp={x:number,z:number,dx:number,dz:number,signal:boolean}
 const carTypes=/^(trunk|primary|secondary|tertiary|residential|unclassified|living_street|motorway)(_link)?$/
 const walkTypes=/^(footway|pedestrian|path|sidewalk|steps)$/
@@ -93,9 +98,25 @@ export class Life {
   private time=0
   private checked=-1
   private seen:Chunk[]=[]
+  private citizens=new Citizens()
+  private occlusion:Batch
+  private plates:Batch
+  private spray:Spray
   private seed=43
+  private stops:Point[]=[]
+  private coach=busModel()
+  private city:THREE.Scene
+  private buses:THREE.Group[]=[]
+  private shown=0
+  private lastBus=-20
+  stats(){
+   const bus=this.agents.find(a=>a.bus)
+   return {rigs:this.citizens.count,buses:this.shown,people:this.agents.filter(a=>a.lane.walk).length,vehicles:this.agents.filter(a=>!a.lane.walk).length,bus:bus&&{x:bus.x,z:bus.z,speed:bus.speed,open:bus.open}}
+  }
 
   constructor(scene:THREE.Scene){
+    this.city=scene
+    this.spray=new Spray(scene)
     this.umbrellas=new Batch(scene,new THREE.SphereGeometry(.5,16,6,0,Math.PI*2,0,Math.PI/2),68)
     this.parts=new Batch(scene,new THREE.BoxGeometry(),3800)
     this.globes=new Batch(scene,new THREE.SphereGeometry(.5,12,8),1800)
@@ -108,10 +129,14 @@ export class Life {
       [0,.845,-1.65,1.22,.13],[.46,.717,-1.12,.51,.135],[.5,.69,-1.05,.46,.12]
     ]),36)
     this.bodies.mesh.material=new THREE.MeshStandardMaterial({roughness:.27,metalness:.43})
-    this.glass.mesh.material=new THREE.MeshStandardMaterial({roughness:.11,metalness:.37})
+    this.glass.mesh.material=new THREE.MeshStandardMaterial({roughness:.11,metalness:.37,transparent:true,opacity:.73})
     this.lights=new Batch(scene,new THREE.BoxGeometry(),500,true)
     const geom=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
-    this.pools=new Batch(scene,geom,120,true)
+    this.plates=new Batch(scene,new THREE.PlaneGeometry(1,1),78,true)
+    this.plates.mesh.material=plateAtlas()
+    this.plates.mesh.setColorAt(0,white.setRGB(1,1,1))
+    this.occlusion=new Batch(scene,geom,128,true)
+    this.pools=new Batch(scene,geom,264,true)
     const mat=this.pools.mesh.material as THREE.MeshBasicMaterial
     const px=new Uint8Array(64*64*4)
     for(let i=0;i<4096;i++){
@@ -121,7 +146,15 @@ export class Life {
     mat.map=new THREE.DataTexture(px,64,64)
     mat.map.needsUpdate=true
     mat.transparent=true;mat.depthWrite=false;mat.blending=THREE.AdditiveBlending
-    this.batches=[this.umbrellas,this.parts,this.globes,this.wheels,this.lights,this.pools,this.bodies,this.glass]
+    const ao=this.occlusion.mesh.material as THREE.MeshBasicMaterial
+    const contact=px.slice()
+    for(let i=0;i<4096;i++){
+      const d=Math.hypot((i%64-31.5)/32,((i>>6)-31.5)/32)
+      contact.set([255,255,255,Math.round(164*(1-THREE.MathUtils.smoothstep(d,.24,1)))],i*4)
+    }
+    ao.map=new THREE.DataTexture(contact,64,64)
+    ao.map.needsUpdate=true;ao.transparent=true;ao.depthWrite=false
+    this.batches=[this.plates,this.occlusion,this.umbrellas,this.parts,this.globes,this.wheels,this.lights,this.pools,this.bodies,this.glass]
   }
   private random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -131,20 +164,22 @@ export class Life {
     this.origin={x:p.x,z:p.z}
     this.seen=chunks.slice()
     this.graph.clear()
+    this.stops=[]
     this.lanes=[];this.poles=[];this.signals=[]
     const ids=new Set<string>()
-    const add=(a:Point,b:Point,walk:boolean,offset:number,speed:number,raised:boolean,limit:number)=>{
+    const add=(a:Point,b:Point,walk:boolean,offset:number,speed:number,raised:boolean,limit:number,width:number,artery:boolean)=>{
       const start=key(a,walk),end=key(b,walk),id=start+'>'+end
       const length=Math.hypot(b[0]-a[0],b[1]-a[1])
       if(length<.1||ids.has(id))return
       ids.add(id)
-      const lane={a,b,key:start,end,dx:(b[0]-a[0])/length,dz:(b[1]-a[1])/length,length,offset,speed,walk,raised,limit}
+      const lane={width,artery,a,b,key:start,end,dx:(b[0]-a[0])/length,dz:(b[1]-a[1])/length,length,offset,speed,walk,raised,limit}
       this.lanes.push(lane)
       if(!this.graph.has(start))this.graph.set(start,[])
       this.graph.get(start)!.push(lane)
       return lane
     }
     for(const chunk of chunks){
+      for(const [kind,x,z] of chunk.fixtures??[])if(kind==='bus_stop')this.stops.push([x,z])
       for(const point of chunk.signals??[]){
         if(Math.hypot(point[0]-p.x,point[1]-p.z)<210)this.signals.push(point)
       }
@@ -160,8 +195,8 @@ export class Life {
           const a=road.p[i-1],b=road.p[i]
           if((Math.max(a[0],b[0])<p.x-260)||(Math.min(a[0],b[0])>p.x+260)||
              (Math.max(a[1],b[1])<p.z-260)||(Math.min(a[1],b[1])>p.z+260))continue
-          const lane=add(a,b,walk,offset,speed,raised,limit)
-          if(walk||!road.oneway)add(b,a,walk,offset,speed,raised,limit)
+          const lane=add(a,b,walk,offset,speed,raised,limit,road.w,!!road.wire&&road.w>=6.3)
+          if(walk||!road.oneway)add(b,a,walk,offset,speed,raised,limit,road.w,!!road.wire&&road.w>=6.3)
           if(!lane||walk||road.w<5||raised)continue
           const {dx,dz,length}=lane
           for(;next<length;next+=38){
@@ -199,6 +234,27 @@ export class Life {
     let people=0
     for(const a of this.agents)if(a.lane.walk)people++
     let cars=this.agents.length-people
+    // Populate from an actual stop and its closest right-hand carriageway.
+    if(this.time-this.lastBus>11&&!this.agents.some(a=>a.bus)){
+      const sorted=this.stops.slice().sort((a,b)=>Math.hypot(a[0]-p.x,a[1]-p.z)-Math.hypot(b[0]-p.x,b[1]-p.z))
+      for(const stop of sorted){
+        if(Math.hypot(stop[0]-p.x,stop[1]-p.z)>155)break
+        let best=Infinity,chosen:Agent|undefined
+        for(const lane of this.lanes){
+          if(!lane.artery||lane.walk||lane.raised)continue
+          const {dx,dz,width}=lane
+          const u=stop[0]-lane.a[0],v=stop[1]-lane.a[1]
+          const d=u*dx+v*dz,side=v*dx-u*dz
+          if(d<0||d>lane.length||side<width*.34||side>width*.5+9)continue
+          const offset=width*.5-1.52
+          const x=lane.a[0]+dx*d-dz*offset,z=lane.a[1]+dz*d+dx*offset
+          if(side>=best||apart(p,{x,z})<5.4||this.agents.some(a=>apart(a,{x,z})<7))continue
+          best=side
+          chosen={bus:true,waiting:6.5,open:1,served:stop,lane,d,x,z,y:this.elevation(lane,x,z),speed:0,yaw:Math.atan2(dx,dz),age:0,blocked:0,color:0xbb241f,bias:0,pace:.88}
+        }
+        if(chosen){this.agents.push(chosen);cars++;this.lastBus=this.time;break}
+      }
+    }
     const initial=this.time<2
     const candidates=initial?this.lanes.filter(l=>l.length>8&&Math.hypot(l.a[0]-p.x,l.a[1]-p.z)<85):[]
     for(let i=0;i<(initial?145:50)&&(cars<35||people<65);i++){
@@ -220,8 +276,9 @@ export class Life {
       else cars++
     }
   }
-  private green(dx:number,dz:number){
-    return (Math.abs(dx)>Math.abs(dz))===(this.time%26<13)
+  private aspect(dx:number,dz:number){
+    const t=(this.time+(Math.abs(dx)>Math.abs(dz)?0:16))%32
+    return t<12?'green':t<15?'amber':t<30.7?'red':'prepare'
   }
   private elevation(l:Lane,x:number,z:number){
     // Sample only the current route. Traffic on the lower road should never
@@ -234,7 +291,35 @@ export class Life {
     const {walk,dx,dz,speed}=a.lane
     if(apart(a,p)>(walk?155:212))return false
     const max=speed*a.pace
+    const left=a.lane.length-a.d
+    if(!walk&&left<18&&!a.next){
+      const options=this.graph.get(a.lane.end)??[]
+      let best=-Infinity
+      for(const opt of options){
+        const alignment=dx*opt.dx+dz*opt.dz
+        if(opt.end===a.lane.key||alignment<-.65||a.bus&&!opt.artery)continue
+        const score=alignment+this.random()*(a.bus?.18:1.04)
+        if(score>best){best=score;a.next=opt}
+      }
+    }
+    if(a.next){
+      const bend=dz*a.next.dx-dx*a.next.dz
+      if(Math.abs(bend)>.38&&left<13)a.blink=Math.sign(bend)
+    }
     let target=max,swerve=0,light=false
+    if(a.blink)target=Math.min(target,3.8+left*.34)
+    if(a.bus){
+      for(const stop of this.stops){
+        if(a.served&&stop[0]===a.served[0]&&stop[1]===a.served[1])continue
+        const u=stop[0]-a.x,v=stop[1]-a.z,f=u*dx+v*dz,r=v*dx-u*dz
+        if(f<-.35||f>21||r<1.3||r>9)continue
+        target=Math.min(target,Math.max(0,f*1.1))
+        if(f<.52&&a.speed<.75){a.served=stop;a.waiting=5.7}
+      }
+      a.waiting=Math.max(0,(a.waiting??0)-dt)
+      if(a.waiting>0)target=0
+      a.open=THREE.MathUtils.damp(a.open??0,a.waiting>.9?1:0,6.6,dt)
+    }
     const avoid=(b:{x:number,z:number},radius:number,gap:number)=>{
       const x=b.x-a.x,z=b.z-a.z
       const f=x*dx+z*dz,r=z*dx-x*dz
@@ -242,25 +327,49 @@ export class Life {
       if(walk)swerve=r>0?-.63:.63
       target=Math.min(target,Math.max(0,(f-gap)*1.25))
     }
-    if(Math.abs(p.y-1.6-a.y)<2.6)avoid(p,walk?0.7:1.55,walk?0.85:3.4)
+    if(Math.abs(p.y-1.6-a.y)<2.6)avoid(p,walk?0.7:1.55,walk?0.85:a.bus?5.8:3.4)
     for(const b of this.agents){
       if(a===b||Math.abs(a.x-b.x)>24||Math.abs(a.z-b.z)>24||Math.abs(a.y-b.y)>2.6)continue
-      avoid(b,walk?0.52:1.55,walk?0.76:b.lane.walk?3.5:5.3)
+      // Predict conflicts along crossing paths, keeping separate bridge decks independent.
+      if(!walk&&b.speed>.35){
+        const {dx:bx,dz:bz}=b.lane,det=dx*bz-dz*bx
+        if(Math.abs(det)>.45){
+          const u=b.x-a.x,v=b.z-a.z
+          const forward=(u*bz-v*bx)/det,crossing=(u*dz-v*dx)/det
+          const arrival=forward/Math.max(2,a.speed),other=crossing/b.speed
+          if(forward>0&&forward<20&&crossing>0&&other<2.8&&Math.abs(arrival-other)<1.55&&
+            (b.lane.walk||other<arrival-.15||Math.abs(arrival-other)<=.15&&det<0)){
+            target=Math.min(target,Math.max(0,forward-(a.bus?6.7:4.75)))
+          }
+        }
+      }
+      avoid(b,walk?(b.lane.walk?.52:1.37):a.bus||b.bus?1.95:1.55,
+       walk?(b.lane.walk?.76:b.bus?5.1:2.8):(a.bus?4.65:2.24)+(b.lane.walk?1.1:b.bus?5.4:3.18))
     }
-    if(!walk&&!this.green(dx,dz)){
+    const aspect=this.aspect(dx,dz)
+    if(!walk&&aspect!=='green'){
       for(const [x,z] of this.signals){
         const f=(x-a.x)*dx+(z-a.z)*dz
-        if(f>1.5&&f<20&&Math.abs((z-a.z)*dx-(x-a.x)*dz)<4.5){
-          target=Math.min(target,Math.max(0,(f-4.1)*1.2));light=true
+        const lateral=(z-a.z)*dx-(x-a.x)*dz
+        const safe=a.speed*a.speed/12+(a.bus?6.6:4.1)
+        if(aspect==='amber'&&f<safe)continue
+        if(f>1.5&&f<24&&Math.abs(lateral)<Math.max(4.5,a.lane.width*.5+.2)){
+          target=Math.min(target,Math.max(0,(f-(a.bus?6.6:4.1))*1.2));light=true
         }
       }
     }
+    a.braking=!walk&&(target<a.speed-.24||target<.5)
     a.speed=Math.min(a.speed+dt*(walk?2:3),Math.max(target,a.speed-dt*(walk?5:9)))
     a.age+=a.speed*dt;a.d+=a.speed*dt
-    a.blocked=a.speed<.05&&!light?a.blocked+dt:0
+    a.blocked=a.speed<.05&&!light&&!a.waiting?a.blocked+dt:0
     if(a.blocked>8&&apart(a,p)>20)return false
     while(a.d>a.lane.length){
       a.d-=a.lane.length
+      if(a.next){
+        a.lane=a.next;a.next=undefined;a.blink=0
+        continue
+      }
+      if(a.bus)return false
       const options=this.graph.get(a.lane.end)??[]
       let next:Lane|undefined,best=-Infinity
       for(const opt of options){
@@ -270,7 +379,7 @@ export class Life {
       if(!next)return false
       a.lane=next
     }
-    const l=a.lane,side=THREE.MathUtils.clamp(l.offset+a.bias+swerve,-l.limit,l.limit)
+    const l=a.lane,side=THREE.MathUtils.clamp(a.bus?l.width*.5-1.52:l.offset+a.bias+swerve,-l.limit,l.limit)
     const x=l.a[0]+l.dx*a.d-l.dz*side,z=l.a[1]+l.dz*a.d+l.dx*side
     const ease=Math.min(1,dt*(walk?5:9))
     const oldX=a.x,oldZ=a.z
@@ -301,10 +410,12 @@ export class Life {
         part(this.umbrellas,.11,1.81+bob,.12,1.25,.54,1.25,[0x2a3848,0x74363e,0x48525c,0x948a6b][color%4])
         part(this.parts,.19,1.52+bob,.18,.018,.88,.018,0x414546)
       }
+      this.occlusion.add(x,y+.045,z,.92,1,1.04,yaw,0x211c19)
       if(close&&a.pace<.88){
         part(this.parts,.31,.663+bob,.025,.17,.34,.29,0xb59572)
         for(const z of [-.055,.105])part(this.parts,.29,.88+bob,z,.016,.147,.019,0x493d34)
       }
+      if((x-viewer.x)**2+(z-viewer.z)**2<18**2&&this.citizens.draw(this.city,x,y,z,yaw,size,color,phase,speed,this.rain>.18&&a.pace>.84,this.time))return
       part(round,0,1.595+bob,.035,.206,.268,.226,skin)
       part(round,0,1.666+bob,.008,.222,.17,.242,hair[color%hair.length],-.22)
       part(round,0,1.19+bob,.015,.427,.635,.289,color,.055)
@@ -345,9 +456,51 @@ export class Life {
       const tilt=-Math.atan(grade),sn=Math.sin(tilt),cs=Math.cos(tilt)
       const length=.943+.154*(a.pace-.8)/.28
       const cabin=color%3===0?1.26:color%3===1?1.06:.93
-      const put=(batch:Batch,u:number,h:number,v:number,w:number,b:number,l:number,c:number,pitch=0)=>{
+      const put=(batch:Batch,u:number,h:number,v:number,w:number,b:number,l:number,c:number,pitch=0,turn=0)=>{
         const f=v*cs+h*sn
-        batch.add(x+dz*u+dx*f,y+h*cs-v*sn,z-dx*u+dz*f,w,b,l,yaw,c,tilt+pitch)
+        batch.add(x+dz*u+dx*f,y+h*cs-v*sn,z-dx*u+dz*f,w,b,l,yaw+turn,c,tilt+pitch)
+      }
+      this.occlusion.add(x,y+.065,z,a.bus?3.9:2.87,1,a.bus?13:6.16*length,yaw,0x111315,tilt)
+      if(close){
+       for(const end of [-1,1]){
+        const v=end*(a.bus?4.637:((end<0&&a.pace>1.039)?2.19:2.153)*length)
+        const h=a.bus?.682:end>0?.48:.555
+        const f=v*cs+h*sn
+        this.plates.add(x+dx*f,y+h*cs-v*sn,z+dz*f,.524,.116,1,yaw+(end<0?Math.PI:0),0xffffff,tilt*end)
+        this.plates.mesh.setColorAt(this.plates.mesh.count-1,white.setRGB((Math.floor(a.pace*345)%64+.5)/64,1,1))
+       }
+      }
+      const steer=THREE.MathUtils.clamp(Math.atan2(a.lane.dx*dz-a.lane.dz*dx,a.lane.dx*dx+a.lane.dz*dz),-.48,.48)
+      const blinking=(side:number)=>side===a.blink&&this.time%.84<.4
+      if(night&&close){
+        const nose=a.bus?4.6:2.1*length
+        for(const side of [-1,1]){
+          put(this.pools,side*.89,.13,nose+3.46,4.2,1,8.85,0xf2eed9)
+          if(this.rain>.06||a.braking)put(this.pools,side*.76,.106,-nose-.43,1.35,1,2.52,0xa31b0c)
+        }
+      }
+      if(a.bus){
+        if(this.shown===this.buses.length){
+          const mesh=this.coach.clone();this.buses.push(mesh);this.city.add(mesh)
+        }
+        const model=this.buses[this.shown++]
+        model.visible=true;model.position.set(x,y,z);model.rotation.set(tilt,yaw,0,'YXZ')
+        animateBus(model,a.age,a.open??0,steer)
+        if(night){
+          for(const d of [-3,0,4]){
+            put(this.lights,-1.136,2.45,d,.099,.04,.89,0xffedc4)
+            if((a.open??0)>.12){
+              put(this.pools,-1.67,.113,d,3.8,1,2.9,0xffe6af)
+              put(this.lights,-1.175,.54,d,.114,.044,.98,0xffdd94)
+            }
+          }
+        }
+        for(const s of [-1,1]){
+          put(this.lights,.885*s,.716,4.64,.28,.098,.021,night?0xfff3d9:0xe9e5d7)
+          put(this.lights,.885*s,.716,-4.64,.28,.098,.021,a.braking?0xff3120:0x9d1c16)
+          if(blinking(s))put(this.lights,1.076*s,.721,-4.64,.081,.099,.025,0xff9500)
+        }
+        return
       }
       const dark=0x262a2e
       if(a.pace>1.039){
@@ -365,6 +518,13 @@ export class Life {
       put(this.parts,0,.424,2.104*length,1.238,.174,.031,dark)
       put(this.parts,0,.559,-2.12*length,.486,.129,.034,0xe3ded3)
       if(close){
+        for(const side of [-1,1]){
+          put(this.parts,.39*side,1.025,-.4*length,.477,.393,.11,dark)
+          put(this.globes,.39*side,1.214,-.4*length,.25,.19,.132,dark)
+        }
+        put(this.globes,.39,1.088,-.146,.369,.392,.264,0x455466)
+        put(this.globes,.39,1.245,-.105,.18,.214,.195,0xcd9975)
+        put(this.globes,.39,1.321,-.119,.192,.096,.214,0x473326)
         put(this.parts,0,.481,2.129*length,.477,.109,.032,0xeae6dc)
         put(this.parts,0,.718,2.095*length,.834,.11,.031,dark)
         put(this.parts,0,.689,-2.114*length,.489,.033,.031,0x807d79)
@@ -378,18 +538,19 @@ export class Life {
         }
         for(const t of [-1,1]){
           const axle=t*1.324*length
-          put(this.wheels,side*.849,.317,axle,.2,.638,.638,0x1e2022)
-          put(this.wheels,side*.95,.317,axle,.011,.384,.384,0xa7a9a9)
+          const turn=t>0?steer:0
+          put(this.wheels,side*.849,.317,axle,.2,.638,.638,0x1e2022,0,turn)
+          put(this.wheels,side*.95,.317,axle,.011,.384,.384,0xa7a9a9,0,turn)
           if(close){
-            for(let i=0;i<3;i++)put(this.parts,side*.965,.317,axle,.012,.34,.031,0x4c5356,a.age/.319+i*Math.PI/3)
+            for(let i=0;i<3;i++)put(this.parts,side*.965,.317,axle,.012,.34,.031,0x4c5356,a.age/.319+i*Math.PI/3,turn)
           }
-          if(close)put(this.wheels,side*.96,.317,axle,.014,.154,.154,0x55595a)
+          if(close)put(this.wheels,side*.96,.317,axle,.014,.154,.154,0x55595a,0,turn)
         }
         put(this.lights,side*.614,.713,2.081*length,.358,.128,.074,night?0xfffcd3:0xd1d9db)
-        put(this.lights,side*.595,.704,-2.102*length,.357,.132,.064,a.speed<1?0xff3f29:0x9a2c20)
+        put(this.lights,side*.595,.704,-2.102*length,.357,.132,.064,a.braking?0xff3f29:0x9a2c20)
         if(close){
-          put(this.lights,side*.784,.712,2.018*length,.087,.104,.123,night?0xffda89:0xe39243)
-          put(this.lights,side*.781,.701,-2.047*length,.109,.124,.116,0xae3425)
+          put(this.lights,side*.784,.712,2.018*length,.087,.104,.123,blinking(side)?0xffb016:0x824517)
+          put(this.lights,side*.781,.701,-2.047*length,.109,.124,.116,blinking(side)?0xffb016:0x952713)
         }
       }
     }
@@ -407,14 +568,24 @@ export class Life {
     }
     for(const b of this.batches)b.mesh.count=0
     this.agents=this.agents.filter(a=>this.step(a,Math.min(dt,.1),position))
+    this.spray.update(dt,water.wet.value,position,this.agents)
+    this.citizens.reset()
+    this.shown=0
+    for(const model of this.buses)model.visible=false
     for(const a of this.agents)this.draw(a,night,position)
     for(const {x,z,dx,dz,signal} of this.poles){
       const y=height(x,z),yaw=Math.atan2(dx,dz),h=signal?3.1:6.6
       this.parts.add(x,y+h/2,z,.113,h,.113,yaw,0x505656)
       if(signal){
         this.parts.add(x,y+h,z,.392,1.08,.305,yaw,0x35393b)
-        const green=this.green(dx,dz)
-        this.lights.add(x,y+h+(green?-.32:.32),z,.238,.238,.326,yaw,green?0x49f68a:0xff4326)
+        const aspect=this.aspect(dx,dz)
+        const lamps=[aspect==='red'||aspect==='prepare',aspect==='amber'||aspect==='prepare',aspect==='green']
+        for(let i=0;i<3;i++){
+          const level=y+h+.32-i*.32
+          this.globes.add(x-dx*.153,level,z-dz*.153,.261,.261,.059,yaw,0x141b1c)
+          if(lamps[i])this.lights.add(x-dx*.185,level,z-dz*.185,.205,.205,.02,yaw,[0xff3624,0xffb414,0x32f588][i])
+          this.parts.add(x-dx*.224,level+.141,z-dz*.224,.298,.026,.188,yaw,0x202426,.12)
+        }
       }else{
         this.parts.add(x+dz*.67,y+h,z-dx*.67,1.52,.112,.13,yaw,0x505656)
         this.lights.add(x+dz*1.29,y+h-.067,z-dx*1.29,.58,.104,.34,yaw,night?0xffefb5:0xb4b3ad)
