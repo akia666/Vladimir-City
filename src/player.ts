@@ -110,6 +110,7 @@ export class Player {
   private eye=1.7
   private foot=0
   private spawnAltitude?:number
+  private stride=0
   private stepCorrection=0
   private camera:THREE.PerspectiveCamera
   private cycle?:Bicycle
@@ -259,7 +260,10 @@ export class Player {
     }
     this.eye=THREE.MathUtils.damp(this.eye,bike?1.55:ctrl&&!fly?1.09:1.7,14,dt)
     this.stepCorrection*=Math.exp(-dt*17)
-    p.y=this.foot+this.eye+this.stepCorrection
+    const strideLength=Math.hypot(p.x-x0,p.z-z0)
+    this.stride+=strideLength*Math.PI/.79
+    const bob=!fly&&!bike&&Math.abs(v.y)<.2?.019*Math.sin(this.stride)*Math.min(1,strideLength/Math.max(.001,dt)):0
+    p.y=this.foot+this.eye+this.stepCorrection+bob
     if(bike&&this.cycle){
       const dx=-Math.sin(this.camera.rotation.y),dz=-Math.cos(this.camera.rotation.y)
       const front=surfaceHeight(chunks,p.x+.65*dx,p.z+.65*dz,this.foot)

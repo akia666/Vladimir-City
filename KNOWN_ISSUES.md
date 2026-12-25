@@ -14,3 +14,5 @@ The four custom storefronts approximate entrance orientation, dimensions, materi
 Solar model assumes equinox, fixed UTC+3. PBR maps currently cover four major surfaces. HDR sky provides environment light while visible clouds are procedural.
 
 OSM brand tags can be outdated. Additional chain labels select an approximate facade and some share a building. Road wear and drains are decorative.
+
+Precipitation is a camera-local particle effect with no roof occlusion outside the office. Snow cover is a shader blend. Trees keep their leaves. Taxis and vans use approximate silhouettes. Sounds are synthetic, stereo-panned and distance attenuated for nearby vehicles. Birdsong, detailed braking, full acoustic geometry and realistic acoustic samples remain pending. WebGL2 only.

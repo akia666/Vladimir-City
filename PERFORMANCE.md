@@ -16,3 +16,5 @@
 Выбран размер ячейки 256 м, сетка 32 × 32 квадрата. В проверке 64 центральных ячеек генерация подробной геометрии заняла около 0,61–0,64 с в Node, упрощённой около 0,54 с. Тяжёлые операции перенесены в Web Worker. В работе до восьми заданий, в кэше до 240 записей. Детализация повышается в пределах 205 м от края ячейки. Дальность 540 м выбрана по умолчанию для прогулок, при 900 м панорама охватывает больше города с ростом числа ячеек до 65 в замере. Разные размеры ячеек по всему городу не сравнивались.
 
 First lighting pass, local production preview using Playwright disk routing, Chrome, 1920x1080 High, Ryzen 5 7500F and RTX 4060. Three 3-second stationary rAF samples at 13.00, 18.35 and 23.00 decimal hours each returned 165 FPS, 6.2 ms p99, 27 textures and 48 geometries. This is a short browser frame cadence sample, not a sustained GPU benchmark.
+
+Weather pass. scripts/weather.mjs at 1920×1080 with Chrome and RTX 4060 returned snapshots of 165 FPS for storm High, snow Ultra, fog Low and clear Medium. 50–51 geometries and 26–28 textures. Low uses 75 percent render scale. The test checks transitions and does not establish a sustained minimum.

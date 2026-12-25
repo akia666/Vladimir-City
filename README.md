@@ -24,3 +24,9 @@ npm run preview -- --host 127.0.0.1 --port 5198
 Команда npm run validate проверяет геометрию и движение. Для проверки в Chrome выполните node scripts/centre.mjs и node scripts/bridges.mjs при запущенном сервере предпросмотра.
 
 [Данные и лицензии](DATA_SOURCES.md) · [Ограничения](KNOWN_ISSUES.md) · [Публикация](.github/workflows)
+
+## Прогулки
+
+[Войти в офис с улицы Горького](https://akia666.github.io/Vladimir-City/?place=kontinent) · [Ливень в центре](https://akia666.github.io/Vladimir-City/?place=centre&weather=storm) · [Снег](https://akia666.github.io/Vladimir-City/?place=centre&weather=snow&season=winter)
+
+H скрывает интерфейс. Настройки погоды, сезона и громкости открываются через Esc. Чтобы войти в офис, двигайтесь прямо по ступеням.

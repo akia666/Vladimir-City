@@ -67,3 +67,5 @@ body.dark header,body.dark #bearing{color:white}
 
 
 body.clean > :not(#world,dialog,#loading,script){visibility:hidden!important}
+
+#volume{width:53%} #menu{max-height:90vh;overflow:auto} #menu label{margin-top:9px}

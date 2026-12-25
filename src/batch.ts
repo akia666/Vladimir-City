@@ -20,6 +20,7 @@ export const facades=new T.MeshStandardMaterial({vertexColors:true,side:T.Double
 export const paving=facades.clone()
 export const nightFactor={value:0}
 export const water={
+ wet:{value:0},ice:{value:0},
  reflection:{value:null as T.Texture|null},elapsed:{value:0},
  viewport:{value:new T.Vector2(1,1)},strength:{value:0}
 }
@@ -30,7 +31,7 @@ paving.onBeforeCompile=shader=>{
   shader.fragmentShader=vars+`
     uniform sampler2D reflection;
     uniform vec2 viewport;
-    uniform float elapsed,strength;
+    uniform float elapsed,strength,wet,ice;
     float grain(vec2 cell){
       vec3 p=fract(vec3(cell.xyx)*vec3(.1031,.1030,.0973));
       p+=dot(p,p.yzx+33.33);
@@ -43,8 +44,11 @@ paving.onBeforeCompile=shader=>{
   `+shader.fragmentShader.replace('#include <color_fragment>',`
     #include <color_fragment>
     vec2 sampleWidth=fwidth(worldXZ);
+    float puddle=wet*smoothstep(.35,.76,noise2d(worldXZ*.64)+.11*noise2d(worldXZ*5.));
     float footprint=max(sampleWidth.x,sampleWidth.y);
-    if(surfaceKind>3.5){
+    if(surfaceKind>4.5){
+      diffuseColor.rgb*=.61+.39*smoothstep(.27,.59,noise2d(worldXZ*15.));
+    }else if(surfaceKind>3.5){
       float patchiness=noise2d(worldXZ*.18)*.48+noise2d(worldXZ*.9)*.35+noise2d(worldXZ*3.2)*.17;
       float blades=(grain(floor(worldXZ*vec2(48.,26.)))-.5)*(1.-smoothstep(.025,.12,footprint));
       diffuseColor.rgb*=mix(vec3(.39,.55,.39),vec3(1.,1.02,.86),patchiness)+blades*.31;
@@ -53,7 +57,10 @@ paving.onBeforeCompile=shader=>{
       float wave=noise2d(uv*vec2(.58,2.1)+elapsed*vec2(.17,.48))-.5;
       float ripple=noise2d(uv*vec2(2.6,8.4)-elapsed*vec2(.43,1.15)+wave)-.5;
       float fine=noise2d(worldXZ*vec2(13.,7.)+elapsed*.88)-.5;
-      float crest=wave*.42+ripple*.5+fine*.21;
+      vec2 rainCell=fract(uv*2.)-.5;
+      float ring=fract(elapsed*1.35+grain(floor(uv*2.)));
+      float splash=wet*(1.-ring)*(1.-smoothstep(.0,.04,abs(length(rainCell)-ring*.48)));
+      float crest=splash*.33+wave*.42+ripple*.5+fine*.21;
       vec2 sampleUV=gl_FragCoord.xy/viewport;
       sampleUV.y=1.-sampleUV.y;
       sampleUV+=vec2(ripple*.005+fine*.002,crest*.024);
@@ -72,10 +79,15 @@ paving.onBeforeCompile=shader=>{
         float repairs=noise2d(worldXZ*.31)+.17*noise2d(worldXZ*2.7)+.035*fine;
         tone*=1.-.19*smoothstep(.815,.831,repairs);
         tone+=.055*(noise2d(worldXZ*.08)-.45);
-        if(vColor.r>.53&&surfaceKind<1.5)tone*=.61+.39*smoothstep(.27,.59,noise2d(worldXZ*15.));
+
       }
 
       diffuseColor.rgb*=mix(tone,1.,smoothstep(.07,.3,footprint));
+    }
+    if(surfaceKind>.5&&surfaceKind<2.5)diffuseColor.rgb*=1.-wet*.23-puddle*.33;
+    if(ice>.001&&(surfaceKind<2.5||surfaceKind>3.5)){
+     float layer=surfaceKind>4.5?.14:surfaceKind>3.5?.96:surfaceKind<.5?.9:surfaceKind>1.5?.68:.17;
+     diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.77,.83,.88),ice*clamp(layer+.5*(noise2d(worldXZ*.67)-.5),0.,1.));
     }
   `)
 }

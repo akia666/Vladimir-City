@@ -76,6 +76,11 @@ export class Life {
   private wheels:Batch
   private lights:Batch
   private pools:Batch
+  private umbrellas:Batch
+  private rain=0
+  audible(p:THREE.Vector3){
+    return this.agents.filter(a=>!a.lane.walk&&apart(a,p)<55).map(a=>({x:a.x,z:a.z,distance:Math.hypot(p.y-a.y,p.x-a.x,p.z-a.z),speed:a.speed})).sort((a,b)=>a.distance-b.distance).slice(0,4)
+  }
   private bodies:Batch
   private glass:Batch
   private batches:Batch[]
@@ -91,8 +96,9 @@ export class Life {
   private seed=43
 
   constructor(scene:THREE.Scene){
-    this.parts=new Batch(scene,new THREE.BoxGeometry(),1800)
-    this.globes=new Batch(scene,new THREE.SphereGeometry(.5,8,5),1400)
+    this.umbrellas=new Batch(scene,new THREE.SphereGeometry(.5,16,6,0,Math.PI*2,0,Math.PI/2),68)
+    this.parts=new Batch(scene,new THREE.BoxGeometry(),3800)
+    this.globes=new Batch(scene,new THREE.SphereGeometry(.5,12,8),1800)
     this.wheels=new Batch(scene,new THREE.CylinderGeometry(.5,.5,1,14).rotateZ(Math.PI/2),430)
     this.bodies=new Batch(scene,coachwork([
       [.23,.79,-2,2,.19],[.32,.89,-2.1,2.1,.15],[.66,.91,-2.12,2.1,.16],
@@ -101,6 +107,8 @@ export class Life {
     this.glass=new Batch(scene,coachwork([
       [0,.845,-1.65,1.22,.13],[.46,.717,-1.12,.51,.135],[.5,.69,-1.05,.46,.12]
     ]),36)
+    this.bodies.mesh.material=new THREE.MeshStandardMaterial({roughness:.27,metalness:.43})
+    this.glass.mesh.material=new THREE.MeshStandardMaterial({roughness:.11,metalness:.37})
     this.lights=new Batch(scene,new THREE.BoxGeometry(),500,true)
     const geom=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2)
     this.pools=new Batch(scene,geom,120,true)
@@ -113,7 +121,7 @@ export class Life {
     mat.map=new THREE.DataTexture(px,64,64)
     mat.map.needsUpdate=true
     mat.transparent=true;mat.depthWrite=false;mat.blending=THREE.AdditiveBlending
-    this.batches=[this.parts,this.globes,this.wheels,this.lights,this.pools,this.bodies,this.glass]
+    this.batches=[this.umbrellas,this.parts,this.globes,this.wheels,this.lights,this.pools,this.bodies,this.glass]
   }
   private random(){
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0
@@ -289,6 +297,14 @@ export class Life {
       const part=(batch:Batch,u:number,h:number,v:number,w:number,b:number,l:number,c:number,pitch=0)=>
         batch.add(x+(dz*u+dx*v)*size,y+h*size,z+(-dx*u+dz*v)*size,w*size,b*size,l*size,yaw,c,pitch)
       const round=this.globes
+      if(this.rain>.18&&a.pace>.84){
+        part(this.umbrellas,.11,1.81+bob,.12,1.25,.54,1.25,[0x2a3848,0x74363e,0x48525c,0x948a6b][color%4])
+        part(this.parts,.19,1.52+bob,.18,.018,.88,.018,0x414546)
+      }
+      if(close&&a.pace<.88){
+        part(this.parts,.31,.663+bob,.025,.17,.34,.29,0xb59572)
+        for(const z of [-.055,.105])part(this.parts,.29,.88+bob,z,.016,.147,.019,0x493d34)
+      }
       part(round,0,1.595+bob,.035,.206,.268,.226,skin)
       part(round,0,1.666+bob,.008,.222,.17,.242,hair[color%hair.length],-.22)
       part(round,0,1.19+bob,.015,.427,.635,.289,color,.055)
@@ -315,7 +331,8 @@ export class Life {
           part(round,u,(kh+ankle)/2,(kv+reach)/2,.136,.508,.144,pants,shin)
           part(round,u,ankle-.021,reach+.051,.143,.12,.279,0x292a29,rise*.23)
         }else part(this.parts,u,(hip+ankle)/2,reach/2,.141,.81,.157,pants,dir)
-        const arm=.358*swing+.105,fore=arm-.36
+        const carrying=this.rain>.18&&a.pace>.84&&side===1
+        const arm=carrying?-.49:.358*swing+.105,fore=carrying?-2.86:arm-.36
         const elbow=1.36+bob-.299*Math.cos(arm),v=-.299*Math.sin(arm)
         if(close){
           part(round,side*.226,(elbow+1.36+bob)/2,v/2,.137,.402,.145,color,arm)
@@ -333,6 +350,14 @@ export class Life {
         batch.add(x+dz*u+dx*f,y+h*cs-v*sn,z-dx*u+dz*f,w,b,l,yaw,c,tilt+pitch)
       }
       const dark=0x262a2e
+      if(a.pace>1.039){
+        put(this.parts,0,1.61,-.87*length,1.74,1.42,2.52*length,color)
+        put(this.parts,0,1.62,-2.14*length,1.61,1.24,.03,0x8e9296)
+        for(const k of [-1,1])put(this.parts,k*.08,1.63,-2.17*length,.046,.33,.041,dark)
+      }else if(a.pace<.85){
+        put(this.parts,0,1.005+.49*cabin,-.28,.44,.155,.235,0xffb016)
+        for(const k of [-1,1])put(this.parts,k*.914,.69,.08,.019,.19,1.53,0xe6a423)
+      }
       put(this.bodies,0,0,0,1,1,length,color)
       put(this.glass,0,.922,0,1,cabin,length,0x384551)
       put(this.parts,0,.921+.49*cabin,-.292*length,1.376,.071,1.522*length,color)
@@ -355,6 +380,9 @@ export class Life {
           const axle=t*1.324*length
           put(this.wheels,side*.849,.317,axle,.2,.638,.638,0x1e2022)
           put(this.wheels,side*.95,.317,axle,.011,.384,.384,0xa7a9a9)
+          if(close){
+            for(let i=0;i<3;i++)put(this.parts,side*.965,.317,axle,.012,.34,.031,0x4c5356,a.age/.319+i*Math.PI/3)
+          }
           if(close)put(this.wheels,side*.96,.317,axle,.014,.154,.154,0x55595a)
         }
         put(this.lights,side*.614,.713,2.081*length,.358,.128,.074,night?0xfffcd3:0xd1d9db)
@@ -366,7 +394,8 @@ export class Life {
       }
     }
   }
-  update(dt:number,chunks:Chunk[],position:THREE.Vector3,night:boolean){
+  update(dt:number,chunks:Chunk[],position:THREE.Vector3,night:boolean,rain=0){
+    this.rain=rain
     this.time+=dt
     if(this.time-this.checked>.45){
       this.checked=this.time

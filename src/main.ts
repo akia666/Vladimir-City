@@ -1,3 +1,5 @@
+import {Acoustics} from './acoustics'
+import {Weather} from './weather'
 import {breeze} from './foliage'
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js'
 import {RiverReflection} from './reflections'
@@ -24,6 +26,8 @@ async function start(){
  })
  scene.add(camera)
  const chunks=new ChunkManager(scene,city.chunks),sky=new Sky(scene),player=new Player(camera,renderer.domElement),life=new Life(scene)
+ const sound=new Acoustics()
+ const weather=new Weather(scene)
  const reflection=new RiverReflection()
  const ui=controls(player,renderer,camera,city,chunks,sky)
  let last=performance.now(),sample=last,hud=0,frames=0,fps=0,errors=0
@@ -36,9 +40,11 @@ async function start(){
   const active=chunks.ready&&!ui.paused()
   player.update(dt,chunks.local,active)
   if(active)breeze.value+=dt
-  sky.update(active?dt:0,p,chunks.radius)
+  weather.update(dt,p)
+  sky.update(active?dt:0,p,chunks.radius,weather)
   renderer.toneMappingExposure=sky.exposure
-  if(active||changed)life.update(active?dt:0,chunks.local,p,sky.night)
+  if(active||changed)life.update(active?dt:0,chunks.local,p,sky.night,weather.rain)
+  sound.update(camera,life,weather.rain,player.mode,active)
   reflection.update(renderer,scene,camera,active?dt:0)
   renderer.render(scene,camera)
   frames++

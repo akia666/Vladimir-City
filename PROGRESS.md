@@ -15,3 +15,5 @@
 12. Checked animated foliage and apartment shader in Chrome on Klyazma, White House and central street day/night views.
 
 13. Added a walkable office lobby, glass balconies, road wear and drainage, and exact brand tag matching. Local Chrome office round trip, stores, High lighting tests and geometry validation passed.
+
+14. Added weather and seasonal controls, wet roads, rain ripples, rain and snow particles, walking bob, vehicle and pedestrian details and user-enabled procedural Web Audio. Verified all quality presets and lobby access in Chrome.

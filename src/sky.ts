@@ -48,7 +48,7 @@ export class Sky{
   Object.assign(s.camera,{left:-90,right:90,bottom:-90,top:90,near:.5,far:470})
   s.camera.updateProjectionMatrix();s.normalBias=.09;s.bias=-.0002;s.radius=2
  }
- update(dt:number,p:T.Vector3,r:number){
+ update(dt:number,p:T.Vector3,r:number,weather:{cloud:number,mist:number}){
   if(this.cycle)this.hour=(this.hour+dt/30)%24
   // Equinox at 56.13° N, 40.398° E, UTC+3. Scene Z points south.
   const latitude=56.13*Math.PI/180
@@ -73,8 +73,15 @@ export class Sky{
   this.dome.material.uniforms.top.value.lerp(new T.Color(0x536d9e),sunset*.8)
   this.dome.position.copy(p)
   this.fog.near=r*.19;this.fog.far=r
+  this.sun.intensity*=1-weather.cloud*.96
+  this.ambient.intensity*=1+weather.cloud*.23
+  this.fog.color.lerp(new T.Color(this.night?0x344256:0xb8c3ce),weather.cloud)
+  this.dome.material.uniforms.top.value.lerp(this.fog.color,weather.cloud)
+  this.dome.material.uniforms.solar.value.multiplyScalar(1-.08*weather.cloud)
+  this.fog.near*=1-weather.mist
+  this.fog.far*=1-weather.mist*.88
   this.sun.target.position.copy(p)
-  this.sun.position.copy(p).addScaledVector(solar,200)
+  this.sun.position.copy(p).addScaledVector(solar,200/(1-.08*weather.cloud))
  }
 }
 

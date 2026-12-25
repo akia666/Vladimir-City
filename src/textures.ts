@@ -70,11 +70,16 @@ export function loadTextures(){
  paving.onBeforeCompile=(shader,renderer)=>{
   layers(shader,'asphalt_02','brick_pavement_03','worldXZ/(second?3.:3.5)','surfaceKind>1.5','(surfaceKind>.5&&surfaceKind<2.5)?1.-smoothstep(42.,130.,length(vViewPosition)):0.','vec3(bump.x,0.,bump.y)')
   land.call(paving,shader,renderer)
+  shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_fragment>',`
+    if(surfaceKind>.5&&surfaceKind<2.5)roughnessFactor=mix(roughnessFactor,.17,puddle*.84);
+    if(surfaceKind>2.5&&surfaceKind<3.5)roughnessFactor=.18;
+    #include <lights_physical_fragment>
+  `)
   Object.assign(shader.uniforms,{grass,asphalt,tile})
   shader.fragmentShader='uniform sampler2D grass,asphalt,tile;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    vec3 texel=vec3(.5);
-   if(surfaceKind>3.5)texel=texture2D(grass,worldXZ/5.).rgb;
+   if(surfaceKind>3.5&&surfaceKind<4.5)texel=texture2D(grass,worldXZ/5.).rgb;
    else if(surfaceKind>1.5&&surfaceKind<2.5)texel=texture2D(tile,worldXZ/3.).rgb;
    else if(surfaceKind>.5&&surfaceKind<1.5)texel=texture2D(asphalt,worldXZ/3.5).rgb;
    if(dot(texel,texel)>.001)diffuseColor.rgb*=clamp(1.+(texel-.5)*1.6,.38,1.6);

@@ -118,9 +118,11 @@ export function roads(batch:Batch,data:Chunk,near:boolean){
              }
             }
           }
+          batch.surface=5
           for(const d of [-r+.3,r-.3])strip(d-.062,d+.062,level+.012,0xcdcbc2)
           if(w>=5.6 || (oneway && w>=5.2))
             for(let s=.8;s<len-1;s+=7)strip(-.075,.075,level+.012,0xe3e0cc,s,Math.min(s+3.1,len-.3))
+          batch.surface=1
         }
       }
       // Fill the outside wedge of each bend, without widening the inner curve.

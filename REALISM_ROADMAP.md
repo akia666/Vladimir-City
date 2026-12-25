@@ -5,6 +5,8 @@
 3. Buildings. Added residential parallax, curtains, blinds and staggered lighting. Remaining trim and regional surveys pending.
 4. Stores. Four mapped entrances. Office lobby and OSM chain labels implemented. Additional photo surveys pending.
 5. Streets. Added road wear, drains, curbs and manhole covers. Signs and additional furniture pending.
-6. Traffic. Pending vehicle and crowd improvements.
-7. Atmosphere. Pending weather and audio.
+6. Traffic. PBR paint, spinning spokes, vans, taxis, bags, umbrellas and walking camera added. Pending detailed fleet, skeletal citizens and full traffic rules.
+7. Atmosphere. Seven weather choices, seasonal transitions, wet roads, snow and Web Audio live. Pending automatic calendar, ploughed snow banks, detailed acoustics and car spray.
 8. Validation. Repeat day, dusk and night tests at 1080p and verify deployed links.
+
+Outstanding graphics work includes WebGPU, adaptive resolution, compressed texture delivery, SSR, bloom, botanical impostors and broader photo coverage. All new mapped locations still need street-level audits.
