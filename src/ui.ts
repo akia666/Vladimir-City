@@ -1,3 +1,4 @@
+import {addresses,sites} from './addresses'
 import type {WebGLRenderer,PerspectiveCamera} from 'three'
 import {Vector3} from 'three'
 import type {Player} from './player'
@@ -35,6 +36,8 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
   else if(place.name==='Успенский собор'){yaw=-2.104;pitch=.32}
   else if(place.name==='Дмитриевский собор'){yaw=-1.146;pitch=.23}
   else {yaw=place.name==='Соборная площадь'?-2.54:0;pitch=.03}
+  const site=sites.find(s=>s.name===place.name)
+  if(site){yaw=site.yaw;pitch=.06}
   if(player.mode==='fly')pitch=-.4
   if(player.mode==='bike')pitch=-.13
   let altitude=player.mode==='fly'?75:0
@@ -74,7 +77,7 @@ export function controls(player:Player,renderer:WebGLRenderer,cam:PerspectiveCam
  mode('walk')
  const locationKey=new URLSearchParams(location.search).get('place')
  if(locationKey==='evening')sky.hour=18.15
- const destinations:Record<string,Place>={centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
+ const destinations:Record<string,Place>={...addresses,centre,evening:centre,mira:sights.find(p=>p.name==='Мост у улицы Мира')!,klyazma:bridgeView,white:whiteView,deck:sights.find(p=>p.name==='Мост через Клязьму')!}
  jump(locationKey&&Object.hasOwn(destinations,locationKey)?destinations[locationKey]:gate)
  el('mini').onclick=el('openMap').onclick=showMap
  el('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()

@@ -10,3 +10,4 @@
 Отражения рассчитываются вблизи моста через Клязьму с приближённой плоскостью воды. Арки и опоры моделируются визуально. Боковые точки обзора открываются в режиме полёта.
 
 Shop fronts, interiors, sign positions and lighting are illustrative. Grass and leaf cards are decorative samples, with no species survey or exact plant placement. Detail changes at chunk boundaries. Cyclists can raise the front wheel visually without a separate balance simulation.
+The four custom storefronts approximate entrance orientation, dimensions, materials and signage from public references. Their doors are closed. Interior graphics simulate depth. Opening hours and tenant names may change.

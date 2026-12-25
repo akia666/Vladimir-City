@@ -1,3 +1,5 @@
+import {branding} from './branding'
+import {byId} from './addresses'
 import * as T from 'three'
 import {shopSigns} from './storefronts'
 import type {Chunk} from './types'
@@ -57,6 +59,8 @@ export function addSigns(group:T.Group,chunk:Chunk){
  const light:number[]=[],lightUV:number[]=[]
  const positions:number[]=[],uv:number[]=[]
  for(const building of chunk.buildings){
+  const site=byId.get(building.id??"")
+  if(site){branding(group,site);continue}
   if(!building.shops?.length)continue
   const stores=building.shops
   const signs=shopSigns(building)

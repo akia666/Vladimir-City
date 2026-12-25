@@ -1,3 +1,4 @@
+import {porchHeight} from './addresses'
 import * as THREE from 'three'
 import {Bicycle} from './bicycle'
 import {height} from './terrain'
@@ -230,7 +231,7 @@ export class Player {
         }
         if(!hit)break
       }
-      ground=Math.max(ground,surfaceHeight(chunks,p.x,p.z,this.foot))
+      ground=Math.max(ground,porchHeight(p.x,p.z),surfaceHeight(chunks,p.x,p.z,this.foot))
       const above=surfaceHeight(chunks,p.x,p.z)
       if(above>ground+this.eye+.55)ceiling=Math.min(ceiling,above-this.eye-.55)
       if(!fly){

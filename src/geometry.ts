@@ -1,3 +1,4 @@
+import {byId,storefront} from './addresses'
 import {branch,leaves,meadow} from './foliage'
 import {streetFurniture} from './street'
 import {crossings,buildCrossing} from './crossings'
@@ -68,10 +69,12 @@ function structure(m:Batch,b:Metadata,near:boolean){
   const office=/^(office|retail|commercial|supermarket)$/.test(b.type??'')
   const style=historic?1:office?2:house?3:0
   const material=b.material?.toLowerCase()??(house&&hash%3===0?'wood':apartment&&!historic&&hash%3!==0?'concrete':hash%4===0?'brick':'plaster')
-  const finish=/brick|masonry/.test(material)?2:/concrete|panel/.test(material)?3:/wood|timber|log/.test(material)?4:1
+  const finish=b.id==="w107694586"?1:/brick|masonry/.test(material)?2:/concrete|panel/.test(material)?3:/wood|timber|log/.test(material)?4:1
   const colour=finish===2?[0xb27659,0xcdab83,0xcebba8,0xa46149][hash%4]:finish===3?[0xb8b7ad,0xd3cfc1,0xc5c3b9][hash%3]:finish===4?[0x967965,0xa79c75,0x71928c][hash%3]:sparse?0xb4b3ad:plaster[hash%plaster.length]
-  const col=pigment(b.colour,colour)
-  const shop=frontage(b)
+  const site=byId.get(b.id??"")
+  const col=site?.colour??pigment(b.colour,colour)
+  const shop=site?null:frontage(b)
+  if(site&&near)storefront(m,site)
   const pitch=b.roof??(house?'gabled':historic?'hipped':'flat')
   const hip=(!shop||b.h>5.6)&&/^(hipped|pyramidal|gabled|half-hipped|tent)$/.test(pitch)&&p.length===4&&!holes?.length
   const ridge=hip?Math.min(b.h*.25,Math.min(dist(p[0],p[1]),dist(p[0],p[3]))*.28,4):0
@@ -89,7 +92,7 @@ function structure(m:Batch,b:Metadata,near:boolean){
       m.wall(a,c,low-.8,wallTop,col,bays,floors,base)
       m.surface=0
       if(near&&front)addShops(m,shop,wallTop)
-      else if(near&&bays>1&&ring===p)details(m,a,c,bays,floors,base,wallTop,apartment&&!historic,sign,!shop&&i===longest)
+      else if(near&&!site&&bays>1&&ring===p)details(m,a,c,bays,floors,base,wallTop,apartment&&!historic,sign,!shop&&i===longest)
       if(near&&len>1.5){
         const dx=(c[1]-a[1])*.11/len,dz=(a[0]-c[0])*.11/len
         const l:Point=[a[0]+dx,a[1]+dz],r:Point=[c[0]+dx,c[1]+dz]

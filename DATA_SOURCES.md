@@ -47,3 +47,12 @@
 ## Street and vegetation details
 
 OpenStreetMap contributors (ODbL) provide shop and amenity points. Signs use category labels and estimated facade positions. Poly Haven [CC0](https://polyhaven.com/license) provides [grass](https://polyhaven.com/a/grass_medium_01), [leaf cards](https://polyhaven.com/a/jacaranda_tree), [bark](https://polyhaven.com/a/bark_brown_01) and [paving](https://polyhaven.com/a/brick_pavement_03). scripts/textures.mjs downloads the 1K JPG diffuse and applicable alpha maps at build time.
+
+## Address-specific frontages
+
+The following sources informed original geometric approximations and drawn lettering. Photos are not bundled. Locations are attached to OpenStreetMap building identifiers.
+
+- w157874831 — [Kontinent, Gorkogo 50](https://vladimir.sk-continent.ru/ofis-prodazh-vladimir/) and [company gallery](https://vladimir.sk-continent.ru/kompaniya/)
+- w107694586 — [Magnit, Severnaya 12](https://ndn33.ru/estate/salecommercial/5360)
+- r6545504 — [Pyaterochka, Lakina 139D](https://ndn33.ru/estate/rentcommercial/91873)
+- r9386255 — [Pyaterochka, Nizhnyaya Dubrova 48](https://vgv33.ru/vladimir/streets/nizhnyaya-dubrova/048.htm) and [Novopark area photos](https://stroimgroup.ru/zhk-novo-park/)

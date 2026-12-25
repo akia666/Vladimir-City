@@ -121,7 +121,7 @@ facades.onBeforeCompile=shader=>{
     diffuseColor.rgb*=1.+rough*detail;
   }
   if (bay.x >= 0.0) {
-    if(abs(kind-41.)<.1||abs(kind-43.)<.1){
+    if(abs(kind-41.)<.1||abs(kind-43.)<.1||abs(kind-44.)<.1||abs(kind-45.)<.1){
       // Interior mapping. The observer ray meets merchandise and shelves
       // on two recessed planes. Street reflections brighten at glancing angles.
       vec3 ray=normalize(wp-cameraPosition);
@@ -141,7 +141,19 @@ facades.onBeforeCompile=shader=>{
       room*=.6+.4*smoothstep(-.2,.36,rack.y);
       if(back.y>1.82)room=vec3(.47,.37,.26);
       float bulb=1.-smoothstep(.024,.135,length(vec2(fract(back.x*.57)-.5,(back.y-2.03)*2.)));
-      if(kind>42.5){
+      if(kind>43.5){
+        float panel=fract(back.x*.47);
+        room=mix(vec3(.13,.21,.23),vec3(.39,.49,.5),smoothstep(.0,2.4,back.y));
+        if(panel<.033||back.y>2.18)room*=.17;
+        if(back.y>.91&&back.y<1.26)room=mix(room,vec3(.68,.76,.76),.6);
+        if(back.y>1.3&&back.y<1.36)room=vec3(.13,.45,.06);
+        float desk=abs(fract(rack.x*.53)-.5);
+        if(rack.y<.74&&desk<.39)room=vec3(.29,.2,.11);
+        if(rack.y<.77&&rack.y>.7)room=vec3(.75,.74,.66);
+        if(desk<.12&&rack.y>.81&&rack.y<1.12)room=vec3(.03);
+        if(kind>44.5)room*=.34;
+        bulb=step(.16,panel)*step(panel,.84)*step(2.04,back.y)*step(back.y,2.09);
+      }else if(kind>42.5){
         float slat=fract(back.x*4.);
         room=mix(vec3(.19,.084,.037),vec3(.52,.295,.13),smoothstep(.08,.38,slat));
         room*=.65+.35*smoothstep(0.,2.,back.y);
@@ -154,7 +166,7 @@ facades.onBeforeCompile=shader=>{
         if(abs(table-.34)<.046&&rack.y<.74)room*=.23;
       }
       if(rack.y<.34+.16*grain(floor(rack*vec2(4.,0.))))room*=.35;
-      float glare=.12+.76*pow(1.-incidence,2.);
+      float glare=(kind>43.5?.48:.12)+.76*pow(1.-incidence,2.);
       float cloud=.37+.5*smoothstep(-.14,.29,ray.y)+.08*sin(wallUV.x*2.2);
       vec3 reflection=vec3(.26,.41,.53)*cloud;
       diffuseColor.rgb=mix(room*.53,reflection,glare);
